@@ -1,0 +1,4 @@
+Bibliothèque officielle Firebase (paquet npm « firebase » 13.5.1, versions navigateur firebase-app.js,
+firebase-auth.js et firebase-database.js), servie par l'appli elle-même. Seule l'adresse d'import de
+firebase-app.js a été changée en « ./firebase-app.js ». Licence Apache 2.0 : https://www.apache.org/licenses/LICENSE-2.0
+Pour mettre à jour : npm i firebase@<version>, recopier les trois fichiers, refaire le même changement d'import.

@@ -1,0 +1,184 @@
+/* Teste les règles de sécurité (regles-firebase.json) sur les émulateurs Firebase.
+   Prérequis : émulateurs lancés (voir tests/README.md). Usage : node tests/rules.mjs */
+import { readFileSync } from 'node:fs';
+
+const DB = 'http://127.0.0.1:9000', AUTH = 'http://127.0.0.1:9099', NS = 'ifmkgames-default-rtdb';
+const TS = { '.sv': 'timestamp' };
+let pass = 0, fail = 0;
+
+/* le jeton d'un compte passe par ?auth= (un en-tête Bearer vaut accès administrateur dans l'émulateur) */
+async function req(method, path, token, body) {
+  const auth = token === 'owner' ? '' : `&auth=${token}`;
+  const r = await fetch(`${DB}/${path}.json?ns=${NS}${auth}`, { method, headers: token === 'owner' ? { Authorization: 'Bearer owner' } : {}, body: body === undefined ? undefined : JSON.stringify(body) });
+  const txt = await r.text();
+  return { ok: r.ok, status: r.status, body: txt };
+}
+const owner = (m, p, b) => req(m, p, 'owner', b);
+async function user(email, name) {
+  const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'secret123', displayName: name, returnSecureToken: true }) });
+  const j = await r.json(); if (!j.idToken) throw new Error('signUp: ' + JSON.stringify(j));
+  return { uid: j.localId, token: j.idToken, name };
+}
+async function expect(label, allowed, p) {
+  const r = await p;
+  if (r.ok === allowed) { pass++; } else { fail++; console.log(`✗ ${label} : attendu ${allowed ? 'autorisé' : 'refusé'}, obtenu ${r.status} ${r.body.slice(0, 160)}`); }
+}
+const as = (u) => ({ get: (p) => req('GET', p, u.token), put: (p, b) => req('PUT', p, u.token, b), patch: (p, b) => req('PATCH', p, u.token, b), del: (p) => req('DELETE', p, u.token) });
+
+/* base vierge, comptes effacés, règles + fausses données */
+await fetch(`${AUTH}/emulator/v1/projects/demo-ifmkgames/accounts`, { method: 'DELETE' });
+await owner('PUT', '', null);
+await fetch(`${DB}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: readFileSync(new URL('../regles-firebase.json', import.meta.url)) });
+await owner('PUT', 's/abc', { p: 'joueur1', t0: Date.now() - 1000, t1: Date.now(), a: 30 });
+await owner('PUT', 'fb/abcdefghijklmn', { v: 1, anon: true, played: 'non', t: Date.now() - (Date.now() % 864e5) });
+await owner('PUT', 'tr/abcdefghijklmn', { v: 1, name: 'X', n: 1, ok: true, lg: '2026-12-15' });
+await owner('PUT', 'ret/abcdefghijklmn', { v: 1, name: 'Xavier', what: 'perso', contact: 'x@exemple.fr', t: Date.now() });
+await owner('PUT', 'trp/abcdefghijklmn/0', 'data:image/jpeg;base64,AAAA');
+
+const A = await user('admin@test.fr', 'Admin'), B = await user('lea@test.fr', 'Léa'), C = await user('tom@test.fr', 'Tom'), D = await user('inconnu@test.fr', 'Inconnu');
+const a = as(A), b = as(B), c = as(C), d = as(D);
+
+/* administrateur : seul le secret désigne l'administrateur */
+await expect('B ne peut pas se désigner administrateur', false, b.put('dev/owner', B.uid));
+await expect('le secret désigne A', true, owner('PUT', 'dev/owner', A.uid));
+await expect('tout compte lit dev/owner', true, d.get('dev/owner'));
+await expect('A ne peut pas changer d’administrateur sans le secret', false, a.put('dev/owner', B.uid));
+
+/* demandes d'accès */
+await expect('B écrit sa demande', true, b.put('dev/demandes/' + B.uid, { nom: 'Léa', email: 'lea@test.fr', t: TS }));
+await expect('B ne peut pas écrire la demande de C', false, b.put('dev/demandes/' + C.uid, { nom: 'Tom', t: TS }));
+await expect('B ne peut pas se refuser/annuler un refus', false, b.put('dev/demandes/' + B.uid, { nom: 'Léa', t: TS, refus: true }));
+await expect('B ne lit pas les demandes des autres', false, b.get('dev/demandes'));
+await expect('A lit les demandes', true, a.get('dev/demandes'));
+await expect('B en attente ne lit pas les jeux', false, b.get('dev/jeux'));
+await expect('B en attente ne lit pas les statistiques', false, b.get('s'));
+await expect('B en attente ne lit pas les retours', false, b.get('fb'));
+await expect('B ne peut pas s’ajouter à l’équipe', false, b.put('dev/membres/' + B.uid, { nom: 'Léa', role: 'collab', perm: { stats: true } }));
+await expect('B en attente ne se met pas en ligne', false, b.put('dev/presence/' + B.uid, TS));
+
+/* l'administrateur construit l'équipe */
+await expect('A crée sa fiche de membre', true, a.put('dev/membres/' + A.uid, { nom: 'Admin', role: 'admin', perm: { stats: true, retours: true, idees: true, chat: true }, t: TS }));
+await expect('A accepte B (collaborateur)', true, a.put('dev/membres/' + B.uid, { nom: 'Léa', role: 'collab', perm: { stats: true, retours: true, idees: true, chat: true }, t: TS }));
+await expect('A accepte C (invité)', true, a.put('dev/membres/' + C.uid, { nom: 'Tom', role: 'invite', perm: { stats: false, retours: false, idees: true, chat: true }, t: TS }));
+await expect('permission inconnue refusée', false, a.put('dev/membres/' + C.uid + '/perm/tout', true));
+await expect('A écrit les jeux', true, a.put('dev/jeux/coc', { nom: 'Clash of Cab’s', liens: { a: { nom: 'Promo', url: 'https://x' } } }));
+await expect('A écrit les mises à jour', true, a.put('dev/majs/m1', { nom: 'Noël', jeu: 'coc', objectifs: { o1: { texte: 'Neige', statut: 'prevu' } } }));
+await expect('A refuse D', true, a.put('dev/demandes/' + D.uid, { nom: 'Inconnu', t: TS, refus: true }));
+await expect('D refusé ne peut plus réécrire sa demande', false, d.put('dev/demandes/' + D.uid, { nom: 'Inconnu', t: TS }));
+
+/* lectures selon les permissions */
+await expect('B lit les jeux', true, b.get('dev/jeux'));
+await expect('B lit l’équipe', true, b.get('dev/membres'));
+await expect('B lit les statistiques', true, b.get('s'));
+await expect('B lit les statistiques par période', true, req('GET', 's', B.token).then(() => fetch(`${DB}/s.json?ns=${NS}&auth=${B.token}&orderBy=%22$key%22&startAt=%22a%22`)).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text() })));
+await expect('B lit les avis', true, b.get('fb'));
+await expect('B lit les photos', true, b.get('trp/abcdefghijklmn/0'));
+await expect('C (invité) ne lit pas les statistiques', false, c.get('s'));
+await expect('C (invité) ne lit pas les avis', false, c.get('fb'));
+await expect('C (invité) ne lit pas les photos', false, c.get('trt'));
+await expect('A lit les demandes sur les données', true, a.get('ret'));
+await expect('B (collaborateur) ne lit pas les demandes sur les données', false, b.get('ret'));
+await expect('B ne lit pas une demande précise', false, b.get('ret/abcdefghijklmn'));
+await expect('A ne modifie pas une demande sans le secret', false, a.put('ret/abcdefghijklmn/done', true));
+await expect('D ne lit rien', false, d.get('dev/membres'));
+await expect('B ne modifie pas les jeux', false, b.patch('dev/jeux/coc', { nom: 'Pirate' }));
+await expect('B ne modifie pas les objectifs', false, b.patch('dev/majs/m1/objectifs/o1', { statut: 'fait' }));
+await expect('B ne lit pas la liste des fichiers', false, b.get('dev/pj'));
+
+/* profil */
+await expect('B change son nom', true, b.put(`dev/membres/${B.uid}/nom`, 'Léa M.'));
+await expect('B change sa couleur', true, b.put(`dev/membres/${B.uid}/couleur`, '#2f6fd6'));
+await expect('couleur invalide refusée', false, b.put(`dev/membres/${B.uid}/couleur`, 'url(x)'));
+await expect('B ne change pas son rôle', false, b.put(`dev/membres/${B.uid}/role`, 'admin'));
+await expect('B ne se donne pas de permission', false, b.put(`dev/membres/${C.uid}/perm/stats`, true));
+await expect('C ne s’ouvre pas les statistiques', false, c.put(`dev/membres/${C.uid}/perm/stats`, true));
+await expect('B se met en ligne', true, b.put('dev/presence/' + B.uid, TS));
+await expect('B ne met pas C en ligne', false, b.put('dev/presence/' + C.uid, TS));
+await expect('B note sa lecture du chat', true, b.put(`dev/lu/${B.uid}/chat`, TS));
+await expect('B ne lit pas les lectures de C', false, b.get(`dev/lu/${C.uid}`));
+
+/* tâches et rendus */
+await expect('A crée une tâche pour B', true, a.put('dev/taches/t1', { titre: 'Portrait', pour: { [B.uid]: true }, t: TS }));
+await expect('A crée une tâche pour C', true, a.put('dev/taches/t2', { titre: 'Son', pour: { [C.uid]: true }, t: TS }));
+await expect('B ne crée pas de tâche', false, b.put('dev/taches/t3', { titre: 'Moi', pour: { [B.uid]: true } }));
+await expect('B ne change pas le titre', false, b.put('dev/taches/t1/titre', 'Autre'));
+await expect('B dit « en cours »', true, b.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'en_cours', t: TS }));
+await expect('B dit « rendu »', true, b.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'rendu', t: TS }));
+await expect('B ne se valide pas', false, b.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'valide', t: TS }));
+await expect('B ne touche pas au suivi de C', false, b.put(`dev/taches/t2/suivi/${C.uid}`, { etat: 'rendu', t: TS }));
+await expect('B ne rend pas une tâche de C', false, b.put(`dev/taches/t2/suivi/${B.uid}`, { etat: 'rendu', t: TS }));
+await expect('A valide B', true, a.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'valide', t: TS }));
+await expect('B rend son travail', true, b.put('dev/rendus/t1/r1', { par: B.uid, type: 'envoi', t: TS, texte: 'Voilà', lien: 'https://exemple.fr', pj: { f1: { nom: 'a.png', type: 'image/png', taille: 10 } } }));
+await expect('lien non web refusé', false, b.put('dev/rendus/t1/r9', { par: B.uid, type: 'envoi', t: TS, lien: 'javascript:alert(1)' }));
+await expect('B ne rend pas au nom de C', false, b.put('dev/rendus/t1/r2', { par: C.uid, type: 'envoi', t: TS }));
+await expect('B ne s’écrit pas d’avis', false, b.put('dev/rendus/t1/r3', { par: B.uid, type: 'avis', ok: true, t: TS }));
+await expect('B ne modifie pas un rendu envoyé', false, b.put('dev/rendus/t1/r1/texte', 'Changé'));
+await expect('B ne rend pas sur la tâche de C', false, b.put('dev/rendus/t2/r4', { par: B.uid, type: 'envoi', t: TS }));
+await expect('A écrit un avis', true, a.put('dev/rendus/t1/r5', { par: A.uid, type: 'avis', pour: B.uid, ok: false, texte: 'Plus grand', t: TS }));
+await expect('B lit les rendus de sa tâche', true, b.get('dev/rendus/t1'));
+await expect('C ne lit pas les rendus de la tâche de B', false, c.get('dev/rendus/t1'));
+await expect('B ne lit pas les rendus de la tâche de C', false, b.get('dev/rendus/t2'));
+await expect('A lit tous les rendus d’une tâche', true, a.get('dev/rendus/t2'));
+await expect('B supprime son rendu', true, b.del('dev/rendus/t1/r1'));
+await expect('B ne supprime pas l’avis de A', false, b.del('dev/rendus/t1/r5'));
+
+/* fichiers */
+await expect('B envoie la fiche d’un fichier', true, b.put('dev/pj/f1/m', { nom: 'a.png', type: 'image/png', taille: 10, n: 1, par: B.uid, t: TS }));
+await expect('B envoie son contenu', true, b.put('dev/pj/f1/c/0', 'iVBORw0KGgo='));
+await expect('B marque l’envoi fini', true, b.put('dev/pj/f1/m/ok', true));
+await expect('C lit le fichier (membre)', true, c.get('dev/pj/f1'));
+await expect('D ne lit pas le fichier', false, d.get('dev/pj/f1'));
+await expect('C ne remplace pas le fichier de B', false, c.put('dev/pj/f1/c/0', 'AAAA'));
+await expect('C ne supprime pas le fichier de B', false, c.del('dev/pj/f1'));
+await expect('C n’envoie pas au nom de B', false, c.put('dev/pj/f2/m', { nom: 'b.png', type: 'image/png', taille: 10, n: 1, par: B.uid, t: TS }));
+await expect('fichier trop gros refusé', false, c.put('dev/pj/f3/m', { nom: 'b.wav', type: 'audio/wav', taille: 30e6, n: 1, par: C.uid, t: TS }));
+await expect('D (non membre) n’envoie pas de fichier', false, d.put('dev/pj/f4/m', { nom: 'x', type: 'x', taille: 1, n: 1, par: D.uid, t: TS }));
+await expect('B supprime son fichier', true, b.del('dev/pj/f1'));
+
+/* idées et bugs */
+await expect('B propose une idée', true, b.put('dev/idees/i1', { type: 'idee', titre: 'Neige', par: B.uid, t: TS, statut: 'nouveau' }));
+await expect('B ne s’attribue pas un état', false, b.put('dev/idees/i2', { type: 'idee', titre: 'X', par: B.uid, t: TS, statut: 'fait' }));
+await expect('B ne publie pas au nom de C', false, b.put('dev/idees/i3', { type: 'bug', titre: 'X', par: C.uid, t: TS, statut: 'nouveau' }));
+await expect('B corrige son titre', true, b.put('dev/idees/i1/titre', 'Neige à Noël'));
+await expect('C ne corrige pas le titre de B', false, c.put('dev/idees/i1/titre', 'Pirate'));
+await expect('C soutient l’idée', true, c.put(`dev/idees/i1/votes/${C.uid}`, true));
+await expect('C ne vote pas pour B', false, c.put(`dev/idees/i1/votes/${B.uid}`, true));
+await expect('C ne change pas l’état', false, c.put('dev/idees/i1/statut', 'fait'));
+await expect('A change l’état et répond', true, a.patch('dev/idees/i1', { statut: 'retenu', rep: 'Bonne idée' }));
+await expect('B ne corrige plus une idée retenue', false, b.put('dev/idees/i1/titre', 'Encore'));
+await expect('B ne supprime plus une idée retenue', false, b.del('dev/idees/i1'));
+await expect('A révoque l’accès aux idées de C', true, a.put(`dev/membres/${C.uid}/perm/idees`, false));
+await expect('C ne lit plus les idées', false, c.get('dev/idees'));
+await expect('C ne propose plus d’idée', false, c.put('dev/idees/i4', { type: 'idee', titre: 'X', par: C.uid, t: TS, statut: 'nouveau' }));
+
+/* chat */
+await expect('B écrit dans le chat', true, b.put('dev/chat/m1', { par: B.uid, texte: 'Salut !', t: TS }));
+await expect('B n’écrit pas au nom de C', false, b.put('dev/chat/m2', { par: C.uid, texte: 'Faux', t: TS }));
+await expect('message vide refusé', false, b.put('dev/chat/m3', { par: B.uid, texte: '', t: TS }));
+await expect('C lit le chat', true, c.get('dev/chat'));
+await expect('C ne supprime pas le message de B', false, c.del('dev/chat/m1'));
+await expect('B ne modifie pas son message', false, b.put('dev/chat/m1/texte', 'Changé'));
+await expect('C écrit', true, c.put('dev/chat/m4', { par: C.uid, texte: 'Coucou', t: TS }));
+await expect('A supprime le message de C', true, a.del('dev/chat/m4'));
+await expect('B supprime son message', true, b.del('dev/chat/m1'));
+await expect('A coupe le chat à C', true, a.put(`dev/membres/${C.uid}/perm/chat`, false));
+await expect('C ne lit plus le chat', false, c.get('dev/chat'));
+
+/* retrait */
+await expect('A retire B', true, a.del('dev/membres/' + B.uid));
+await expect('B retiré ne lit plus les jeux', false, b.get('dev/jeux'));
+await expect('B retiré ne lit plus les statistiques', false, b.get('s'));
+
+/* le formulaire et les statistiques marchent toujours sans compte */
+await expect('le jeu envoie une fiche de statistiques', true, fetch(`${DB}/s/zz1.json?ns=${NS}`, { method: 'PATCH', body: JSON.stringify({ p: 'abc', t1: Date.now(), a: 3 }) }).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text() })));
+await expect('le formulaire envoie un avis', true, fetch(`${DB}/fb/zzzzzzzzzzzzzz.json?ns=${NS}`, { method: 'PUT', body: JSON.stringify({ v: 1, anon: true, played: 'non', t: Date.now() - (Date.now() % 864e5) }) }).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text() })));
+const anon = (m, p, b) => fetch(`${DB}/${p}.json?ns=${NS}`, { method: m, body: JSON.stringify(b) }).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text() }));
+await expect('le formulaire envoie une fiche photo avec ses autorisations', true, anon('PUT', 'tr/zzzzzzzzzzzzzz', { v: 1, name: 'Zoé', n: 1, ok: true, lg: '2026-12-15' }));
+await expect('une fiche photo sans version des autorisations est refusée', false, anon('PUT', 'tr/yyyyyyyyyyyyyy', { v: 1, name: 'Zoé', n: 1, ok: true }));
+await expect('le formulaire envoie une demande sur ses données', true, anon('PUT', 'ret/zzzzzzzzzzzzzz', { v: 1, name: 'Zoé', what: 'avis', t: { '.sv': 'timestamp' } }));
+await expect('personne ne lit les demandes sans compte', false, fetch(`${DB}/ret.json?ns=${NS}`).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text() })));
+await expect('personne ne lit les statistiques sans compte', false, fetch(`${DB}/s.json?ns=${NS}`).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text() })));
+
+console.log(`${pass} règles vérifiées, ${fail} en échec`);
+console.log(fail ? 'ÉCHEC' : 'OK');
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,237 @@
+/* Parcours complet dans un navigateur, sur les émulateurs Firebase : l'administrateur et une collaboratrice.
+   Prérequis (tests/README.md) : émulateurs lancés, appli servie sur http://127.0.0.1:8090, fausses données (tests/fake.py).
+   Usage : node tests/e2e.cjs [dossier des captures] */
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const BASE = 'http://127.0.0.1:8090/?emu';
+const OUT = process.argv[2] || path.join(__dirname, 'out');
+const DB = 'http://127.0.0.1:9000', NS = 'ifmkgames-default-rtdb';
+fs.mkdirSync(OUT, { recursive: true });
+const FILES = process.env.FILES || '/tmp/devwork';
+let step = '';
+const log = (s) => { step = s; console.log('· ' + s); };
+const errors = [];
+const watchErrors = (p, who) => {
+  p.on('pageerror', (e) => errors.push(`${who} pageerror: ${e.message}`));
+  /* apis.google.com (fenêtre de connexion Google, préchargée sur téléphone) n'est pas joignable depuis les tests */
+  p.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource.*404/.test(m.text()) && !/apis\.google\.com/.test(m.location()?.url || '')) errors.push(`${who} console: ${m.text()}`); });
+};
+const noModal = (p) => p.waitForSelector('.modal-wrap', { state: 'detached', timeout: 15000 });
+const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
+
+(async () => {
+  /* base vierge */
+  await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-ifmkgames/accounts', { method: 'DELETE' });
+  await fetch(`${DB}/.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: 'null' });
+  await fetch(`${DB}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: fs.readFileSync(path.join(__dirname, '../regles-firebase.json')) });
+  execFileSync('python3', [path.join(__dirname, 'fake.py')], { stdio: 'inherit' });
+
+  const browser = await chromium.launch();
+  const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  await ctxA.addInitScript(() => { try { localStorage.setItem('coc-dash-key', 'owner'); } catch (e) {} });
+  const ctxB = await browser.newContext({ ...devices['iPhone 13'], locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const A = await ctxA.newPage(), B = await ctxB.newPage();
+  watchErrors(A, 'admin'); watchErrors(B, 'léa');
+  try {
+    log('admin : création du compte');
+    await A.goto(BASE);
+    await A.getByRole('button', { name: 'Créer un compte' }).click();
+    await A.getByLabel('Prénom et nom').fill('Ambroise Bayot');
+    await A.getByLabel('Adresse e-mail').fill('admin@test.fr');
+    await A.getByLabel('Mot de passe').fill('secret123');
+    await shot(A, '01-connexion');
+    await A.getByRole('button', { name: 'Créer mon compte' }).click();
+    log('admin : première ouverture');
+    await A.getByRole('button', { name: 'Je suis l’administrateur' }).click();
+    await A.waitForSelector('.hello h1');
+    await A.waitForSelector('.playcard');
+    if (!(await A.innerText('.hello h1')).includes('Ambroise')) throw new Error('accueil sans prénom');
+    await A.waitForTimeout(600);
+    await shot(A, '02-accueil-admin');
+
+    log('léa : demande d’accès (téléphone)');
+    await B.goto(BASE);
+    await B.getByRole('button', { name: 'Créer un compte' }).click();
+    await B.getByLabel('Prénom et nom').fill('Léa Martin');
+    await B.getByLabel('Adresse e-mail').fill('lea@test.fr');
+    await B.getByLabel('Mot de passe').fill('secret123');
+    await B.getByRole('button', { name: 'Créer mon compte' }).click();
+    await B.getByText('Demande envoyée').waitFor();
+    await shot(B, '03-attente-lea');
+
+    log('admin : accepte Léa');
+    await A.goto(BASE + '#/equipe');
+    await A.getByText('Demandes en attente').waitFor();
+    await shot(A, '04-equipe-demande');
+    await A.getByRole('button', { name: 'Collaborateur' }).first().click();
+    await B.waitForSelector('.tabbar', { timeout: 15000 });
+    await B.waitForTimeout(800);
+    await shot(B, '05-accueil-lea');
+
+    log('admin : objectifs de la mise à jour de Noël');
+    await A.goto(BASE + '#/objectifs');
+    await A.getByRole('heading', { name: 'Mise à jour de Noël' }).waitFor();
+    for (const o of ['Neige sur Mérignac et décorations de Noël', 'Trois nouveaux personnages tirés du trombinoscope', 'Un coffre de Noël dans la boutique']) {
+      const inp = A.getByPlaceholder('Ajouter un objectif, puis Entrée');
+      await inp.fill(o); await inp.press('Enter');
+      await A.getByText(o).waitFor();
+    }
+    await A.locator('.obj .ob-st').first().click();
+    await A.locator('.obj .ob-st').first().click();
+    await A.waitForSelector('.obj.fait');
+    await A.locator('.obj .ob-st').nth(1).click();
+    await A.waitForSelector('.obj.en_cours');
+    await shot(A, '06-objectifs');
+
+    log('admin : nouvelle tâche pour Léa');
+    await A.goto(BASE + '#/taches');
+    await A.getByRole('button', { name: 'Nouvelle tâche' }).click();
+    await A.getByLabel('Titre').fill('Dessiner Pascale en colère');
+    await A.getByLabel('Consignes').fill('Un portrait de **Pascale Matué** en colère, pour la chambre disciplinaire.\n- PNG avec transparence\n- environ 815 × 1086');
+    await A.locator('.modal .chips').first().getByRole('button', { name: 'Léa Martin' }).click();
+    await A.locator('.modal').getByRole('button', { name: 'Image' }).click();
+    await A.getByLabel('Échéance').fill('2026-12-22');
+    await A.locator('.modal').getByRole('button', { name: 'Prioritaire' }).click();
+    await A.locator('.modal input[type=file]').setInputFiles(path.join(FILES, 'notes.txt'));
+    await shot(A, '07-nouvelle-tache');
+    await A.getByRole('button', { name: 'Créer la tâche' }).click();
+    await A.waitForSelector('.taskhead h1');
+    await A.waitForSelector('.ftile');
+
+    log('léa : rend son travail');
+    await B.goto(BASE + '#/taches');
+    await B.getByText('Dessiner Pascale en colère').click();
+    await B.getByRole('button', { name: 'Je m’y mets' }).click();
+    await B.waitForTimeout(500);
+    await B.locator('#composer input[type=file]').setInputFiles(path.join(FILES, 'pascale.png'));
+    await B.locator('#composer textarea').fill('Voici une première version, avec la transparence.');
+    await shot(B, '08-rendu-lea');
+    await B.getByRole('button', { name: 'Envoyer mon travail' }).click();
+    await B.waitForSelector('.msg.envoi .ftile', { timeout: 20000 });
+    await B.waitForTimeout(500);
+    if ((await B.$eval('#composer textarea', (t) => t.value)) !== '' || (await B.$$('#composer .picked-f')).length) throw new Error('le formulaire de rendu ne s’est pas vidé après l’envoi');
+    await shot(B, '09-rendu-envoye-lea');
+
+    log('admin : vérifie et valide');
+    await A.waitForSelector('.msg.envoi .ftile', { timeout: 20000 });
+    await A.locator('.msg.envoi .ft-open').first().click();
+    await A.waitForSelector('.preview img', { timeout: 20000 });
+    const ok = await A.$eval('.preview img', (i) => i.complete && i.naturalWidth === 815 && i.naturalHeight === 1086);
+    if (!ok) throw new Error('aperçu de l’image rendue incorrect');
+    await shot(A, '10-apercu-rendu');
+    await A.keyboard.press('Escape');
+    await A.waitForTimeout(300);
+    await A.getByRole('button', { name: 'Valider' }).first().click();
+    await A.locator('.modal textarea').fill('Parfait, merci Léa !');
+    await A.locator('.modal').getByRole('button', { name: 'Valider' }).click();
+    await A.waitForSelector('.msg.avis.ok');
+    await A.getByText('Terminée').first().waitFor();
+    await noModal(A);
+    await shot(A, '11-tache-validee');
+
+    log('léa : idée et bug avec capture');
+    await B.goto(BASE + '#/idees');
+    await B.getByRole('button', { name: 'Signaler un bug' }).click();
+    await B.getByLabel('Titre').fill('Le coffre se ferme tout seul sur iPhone');
+    await B.getByLabel('Détails').fill('1. Ouvrir le Kinédex\n2. Ouvrir un coffre\n3. Il se referme avant la fin');
+    await B.locator('.modal input[type=file]').setInputFiles(path.join(FILES, 'capture.png'));
+    await B.getByRole('button', { name: 'Envoyer' }).click();
+    await B.getByText('Le coffre se ferme tout seul sur iPhone').waitFor({ timeout: 20000 });
+    await B.getByRole('button', { name: 'Proposer une idée' }).click();
+    await B.getByLabel('Titre').fill('Un mode « garde de nuit »');
+    await B.getByLabel('Détails').fill('Des urgences la nuit, avec des patients différents.');
+    await B.getByRole('button', { name: 'Envoyer' }).click();
+    await B.getByText('Un mode « garde de nuit »').waitFor();
+    await noModal(B);
+    await shot(B, '12-idees-lea');
+
+    log('léa : chat');
+    await B.goto(BASE + '#/chat');
+    await B.locator('.chat-compose textarea').fill('Coucou l’équipe ! Le portrait de Pascale est rendu 🎨');
+    await B.locator('.chat-compose .btn').click();
+    await B.waitForSelector('.cmsg.mine');
+
+    log('admin : chat et idées');
+    await A.goto(BASE + '#/chat');
+    await A.waitForSelector('.cmsg:not(.mine)');
+    await A.locator('.chat-compose textarea').fill('Merci Léa, il est superbe. Prochaine étape : Mathieu en tenue de Noël.');
+    await A.keyboard.press('Enter');
+    await A.waitForSelector('.cmsg.mine');
+    await B.waitForSelector('.cmsg:not(.mine)');
+    await shot(A, '13-chat-admin');
+    await shot(B, '14-chat-lea');
+    await A.goto(BASE + '#/idees');
+    await A.getByText('Le coffre se ferme tout seul sur iPhone').click();
+    await A.waitForSelector('.modal .ftile');
+    await A.locator('.modal select').first().selectOption('retenu');
+    await A.locator('.modal textarea').fill('Merci, je regarde ça dans la Beta.');
+    await A.getByRole('button', { name: 'Enregistrer' }).click();
+    await noModal(A);
+    await shot(A, '15-idees-admin');
+
+    log('statistiques et retours');
+    await A.goto(BASE + '#/stats');
+    await A.waitForSelector('.st .tile');
+    await A.waitForTimeout(500);
+    await shot(A, '16-stats');
+    await A.goto(BASE + '#/retours');
+    await A.waitForSelector('.fb');
+    await shot(A, '17-retours');
+    await A.getByRole('tab', { name: /Trombinoscope/ }).click();
+    await A.waitForSelector('.tb-pic img', { timeout: 15000 });
+    await A.waitForTimeout(500);
+    await shot(A, '18-trombinoscope');
+    await A.locator('.tb').first().click();
+    await A.waitForSelector('.tb-ph img.full', { timeout: 15000 });
+    await shot(A, '19-fiche-photo');
+    await A.keyboard.press('Escape');
+    await A.waitForSelector('.tb.gone');
+    await A.getByRole('tab', { name: /Demandes/ }).click();
+    await A.waitForSelector('.fb.ret');
+    if ((await A.locator('.fb.ret').count()) !== 2) throw new Error('les 2 demandes sur les données ne sont pas affichées');
+    await shot(A, '19b-demandes-donnees');
+
+    log('jeux et accueil');
+    await A.goto(BASE + '#/jeux/coc');
+    await A.waitForSelector('.gamehero');
+    await shot(A, '20-fiche-jeu');
+    await A.goto(BASE + '#/accueil');
+    await A.waitForSelector('.dash .card');
+    await A.waitForTimeout(500);
+    await shot(A, '21-accueil-admin-fin');
+    await B.goto(BASE + '#/retours');
+    await B.waitForSelector('.fb');
+    if (await B.getByRole('tab', { name: /Demandes/ }).count()) throw new Error('Léa voit les demandes sur les données');
+    await shot(B, '22-retours-lea');
+    await B.goto(BASE + '#/accueil');
+    await B.waitForSelector('.dash .card');
+    await shot(B, '23-accueil-lea-fin');
+
+    log('admin : retire les statistiques à Léa');
+    await A.goto(BASE + '#/equipe');
+    await A.locator('.member', { hasText: 'Léa Martin' }).getByLabel('Statistiques des joueurs').uncheck();
+    await B.goto(BASE + '#/stats');
+    await B.waitForTimeout(1500);
+    if (!(await B.evaluate(() => location.hash)).includes('stats') || (await B.$('.st .tile'))) {
+      if (await B.$('.st .tile')) throw new Error('Léa voit encore les statistiques');
+    }
+    const navText = await B.evaluate(() => document.querySelector('.tabbar').innerText + ' ' + document.querySelector('#nav')?.innerText);
+    if (/Statistiques/.test(navText)) throw new Error('le menu de Léa montre encore les statistiques');
+
+    log('léa : se déconnecte');
+    await B.goto(BASE + '#/compte');
+    await B.getByRole('button', { name: 'Se déconnecter' }).click();
+    await B.getByRole('button', { name: 'Se connecter' }).waitFor();
+
+    if (errors.length) { console.log('Erreurs dans les pages :\n' + errors.join('\n')); throw new Error(errors.length + ' erreur(s) dans les pages'); }
+    console.log('OK');
+  } catch (e) {
+    console.log(`ÉCHEC à l’étape « ${step} » : ${e.message}`);
+    await shot(A, 'echec-admin').catch(() => {}); await shot(B, 'echec-lea').catch(() => {});
+    if (errors.length) console.log(errors.join('\n'));
+    process.exitCode = 1;
+  } finally { await browser.close(); }
+})();

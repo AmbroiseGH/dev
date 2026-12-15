@@ -1,0 +1,253 @@
+/* Tâches : l'administrateur les crée et les confie ; chacun rend son travail (fichiers, texte, lien) ;
+   l'administrateur valide ou demande des corrections. */
+import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList } from '../state.js';
+import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
+import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, seg, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
+import { head, back, card, avatar, who, jeuTag, jeuSelect } from './common.js';
+import { picker, uploadAll, fileList, fileTile, progressBar } from '../files.js';
+
+export const ATTENDUS = [['image', 'Image', 'image'], ['son', 'Son', 'music'], ['texte', 'Texte', 'text'], ['fichier', 'Fichier', 'file'], ['lien', 'Lien', 'link']];
+const ACCEPT = { image: 'image/*', son: 'audio/*', fichier: '' };
+
+export function render(view, args) {
+  if (args[0] && args[0] !== 'jeu') return detail(view, args[0]);
+  return list(view, args[0] === 'jeu' ? args[1] : '');
+}
+
+/* ---------- la liste ---------- */
+function list(view, jeu0) {
+  const hasMine = () => Object.values(S.taches || {}).some((t) => t.pour?.[S.uid]);
+  let scope = S.admin || !hasMine() ? 'all' : 'mine', jeu = jeu0 || '', showDone = false;
+  const draw = () => {
+    let T = Object.entries(S.taches || {}).map(([id, t]) => ({ id, ...t }));
+    if (scope === 'mine') T = T.filter((t) => t.pour?.[S.uid]);
+    if (jeu) T = T.filter((t) => t.jeu === jeu);
+    const byDue = (a, b) => (a.echeance || '9999').localeCompare(b.echeance || '9999') || (b.priorite === 'haute') - (a.priorite === 'haute') || (b.t || 0) - (a.t || 0);
+    let groups;
+    if (scope === 'mine') {
+      const e = (t) => etatDe(t, S.uid);
+      groups = [['À faire', T.filter((t) => !t.fini && ['a_faire', 'en_cours', 'a_revoir'].includes(e(t)))], ['Rendues, en attente de l’administrateur', T.filter((t) => !t.fini && e(t) === 'rendu')], ['Terminées', T.filter((t) => t.fini || e(t) === 'valide'), true]];
+    } else {
+      groups = [['À vérifier', T.filter((t) => groupeTache(t) === 'rendu')], ['À revoir', T.filter((t) => groupeTache(t) === 'a_revoir')], ['En cours', T.filter((t) => groupeTache(t) === 'ouvert')], ['Terminées', T.filter((t) => groupeTache(t) === 'fini'), true]];
+    }
+    const fSel = jeuSelect(jeu); fSel.onchange = () => { jeu = fSel.value; draw(); };
+    const total = T.length;
+    fill(view, 
+      head('Tâches', S.admin ? 'Crée une tâche, confie-la, puis vérifie ce qui t’est rendu.' : 'Le travail confié par l’administrateur, et ce que tu lui as rendu.',
+        S.admin ? h('button.btn.primary', { onclick: () => editTask() }, ic('plus'), 'Nouvelle tâche') : null),
+      h('div.toolbar', hasMine() || S.admin ? seg([['mine', 'Mes tâches'], ['all', 'Toutes']], scope, (v) => { scope = v; draw(); }) : null, fSel),
+      total ? h('div.groups', groups.map(([title, items, done]) => {
+        if (!items.length && (done || title === 'À revoir')) return null;
+        items.sort(byDue);
+        const shown = done && !showDone ? [] : items;
+        return h('section.group', h('h2.group-t', title, h('span.n', String(items.length)), done && items.length ? h('button.link', { onclick: () => { showDone = !showDone; draw(); } }, showDone ? 'masquer' : 'afficher') : null),
+          shown.length ? h('div.tasklist', shown.map(taskCard)) : (done ? null : h('p.muted.small', 'Rien ici.')));
+      })) : empty('tasks', scope === 'mine' ? 'Aucune tâche pour toi' : 'Aucune tâche', S.admin ? 'Crée la première avec le bouton « Nouvelle tâche ».' : 'L’administrateur ne t’a encore rien confié.'));
+  };
+  const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('jeux')) draw(); });
+  draw();
+  return stop;
+}
+
+function taskCard(t) {
+  const d = dueInfo(t.echeance), g = groupeTache(t);
+  const att = Object.keys(t.attendu || {});
+  return h('a.taskcard' + (g === 'fini' ? '.done' : ''), { href: '#/taches/' + t.id },
+    h('div.tc-top', h('b.tc-t', t.titre), t.priorite === 'haute' ? h('span.pill.bad', ic('fire'), 'Prioritaire') : null),
+    h('div.tc-meta', jeuTag(t.jeu), d && g !== 'fini' ? h('span.due' + (d.late ? '.late' : ''), ic('clock'), d.late ? `en retard (${d.label})` : `pour ${d.label}`) : null,
+      att.length ? h('span.att', att.map((a) => ic(ATTENDUS.find((x) => x[0] === a)?.[2] || 'file'))) : null),
+    h('div.tc-who', Object.keys(t.pour || {}).map((u) => { const e = etatDe(t, u); return h('span.tw', { title: `${nom(u)} : ${ETATS[e][0]}` }, avatar(u, 'xs'), h('span.tw-n', prenom(u)), h('i.sd.' + e)); })));
+}
+
+/* ---------- une tâche ---------- */
+function detail(view, tid) {
+  /* le formulaire de rendu est gardé d'un affichage à l'autre : texte, fichiers choisis et envoi en cours ne sont pas perdus */
+  let rendus = null, stopR = null, comp = null, compKey = '';
+  const startRendus = () => {
+    const t = S.taches?.[tid];
+    const may = S.admin || !!t?.pour?.[S.uid];
+    if (may && !stopR) stopR = watch('dev/rendus/' + tid, (v) => { rendus = v || {}; draw(); });
+    if (!may && stopR) { stopR(); stopR = null; rendus = null; }
+  };
+  const draw = () => {
+    const t = S.taches?.[tid];
+    if (!t) { fill(view, back('#/taches', 'Tâches'), empty('tasks', 'Tâche introuvable', 'Elle a peut-être été supprimée.')); return; }
+    const d = dueInfo(t.echeance), g = groupeTache(t), pour = Object.keys(t.pour || {});
+    const mine = !!t.pour?.[S.uid], myState = etatDe(t, S.uid);
+    const att = Object.keys(t.attendu || {});
+    let compEl = null;
+    if (mine && !t.fini) {
+      const key = att.slice().sort().join(',');
+      if (!comp || compKey !== key) { comp = composer(t, tid, comp?.__draft?.()); compKey = key; }
+      comp.__state(myState);
+      compEl = comp;
+    } else comp = null;
+    fill(view, 
+      back('#/taches', 'Tâches'),
+      h('header.taskhead', h('div', h('h1', t.titre), h('div.tc-meta', jeuTag(t.jeu), pill(g === 'fini' ? 'Terminée' : g === 'rendu' ? 'À vérifier' : g === 'a_revoir' ? 'À revoir' : 'En cours', g === 'fini' ? 'good' : g === 'rendu' ? 'warn' : g === 'a_revoir' ? 'bad' : 'info'),
+        t.priorite === 'haute' ? h('span.pill.bad', ic('fire'), 'Prioritaire') : null,
+        d ? h('span.due' + (d.late && g !== 'fini' ? '.late' : ''), ic('calendar'), `À rendre ${d.label}`) : null,
+        t.majId && S.majs?.[t.majId] ? h('a.tag.link', { href: '#/objectifs' }, ic('flag'), S.majs[t.majId].nom) : null)),
+        S.admin ? h('div.pactions', h('button.btn.ghost', { onclick: () => editTask(tid) }, ic('edit'), 'Modifier'),
+          h('button.btn.ghost', { onclick: async () => { await patch('dev/taches/' + tid, { fini: !t.fini }); toast(t.fini ? 'Tâche rouverte' : 'Tâche terminée', 'good'); } }, ic(t.fini ? 'refresh' : 'check'), t.fini ? 'Rouvrir' : 'Terminer'),
+          h('button.icon-btn', { title: 'Supprimer', 'aria-label': 'Supprimer la tâche', onclick: () => removeTask(tid) }, ic('trash'))) : null),
+      h('div.taskcols',
+        h('div.taskmain',
+          card('Consignes', t.texte ? h('div.prose', { html: md(t.texte) }) : h('p.muted', 'Pas de consigne écrite.'),
+            att.length ? h('div.attendu', h('span.lab', 'À rendre :'), att.map((a) => { const x = ATTENDUS.find((y) => y[0] === a); return h('span.chip.static', ic(x?.[2] || 'file'), x?.[1] || a); })) : null,
+            t.pj ? [h('h3.sub-t', 'Fichiers de référence'), fileList(t.pj)] : null),
+          rendus !== null ? card('Rendus et retours', thread(rendus, tid)) : null,
+          compEl,
+          !mine && !S.admin ? h('p.muted.small', 'Les rendus de cette tâche sont visibles par l’administrateur et les personnes à qui elle est confiée.') : null),
+        h('aside.taskside', card('Confiée à', pour.length ? h('div.rows', pour.map((u) => {
+          const e = etatDe(t, u);
+          return h('div.row', who(u), pill(ETATS[e][0], ETATS[e][1]),
+            S.admin && e === 'rendu' ? h('div.row-actions', h('button.btn.sm.good', { onclick: () => review(t, tid, u, true) }, ic('check'), 'Valider'), h('button.btn.sm.ghost', { onclick: () => review(t, tid, u, false) }, 'À revoir')) : null,
+            S.admin && (e === 'valide' || e === 'a_revoir') ? h('button.link.small', { onclick: () => review(t, tid, u, e !== 'valide') }, e === 'valide' ? 'Demander des corrections' : 'Valider quand même') : null);
+        })) : h('p.muted', 'Personne pour l’instant.')),
+          h('p.muted.small', `Créée ${ago(t.t)}${t.modif && t.modif - (t.t || 0) > 60000 ? ` · modifiée ${ago(t.modif)}` : ''}`))));
+  };
+  const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('majs')) { startRendus(); draw(); } });
+  startRendus(); draw();
+  return () => { stop(); stopR?.(); };
+}
+
+function thread(rendus, tid) {
+  const R = Object.entries(rendus || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.t || 0) - (b.t || 0));
+  if (!R.length) return h('p.muted', 'Rien de rendu pour l’instant.');
+  return h('div.thread', R.map((r) => r.type === 'avis'
+    ? h('div.msg.avis' + (r.ok ? '.ok' : '.ko'), h('div.msg-h', avatar(r.par, 'xs'), h('b', prenom(r.par)), h('span', r.ok ? ` a validé le travail de ${prenom(r.pour)}` : ` demande des corrections à ${prenom(r.pour)}`), h('small', ago(r.t))),
+      r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null)
+    : h('div.msg.envoi' + (r.par === S.uid || S.admin ? '.del' : ''), h('div.msg-h', avatar(r.par, 'xs'), h('b', nom(r.par)), h('span', ' a rendu son travail'), h('small', ago(r.t)),
+      (r.par === S.uid || S.admin) ? h('button.icon-btn.sm', { title: 'Supprimer ce rendu', 'aria-label': 'Supprimer ce rendu', onclick: () => removeRendu(tid, r) }, ic('trash')) : null),
+      r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null,
+      r.lien ? h('a.msg-link', { href: r.lien, target: '_blank', rel: 'noopener noreferrer' }, ic('link'), r.lien) : null,
+      fileList(r.pj))));
+}
+
+/* Le formulaire de rendu (personne à qui la tâche est confiée). */
+function composer(t, tid, draft) {
+  const att = Object.keys(t.attendu || {});
+  const accept = att.includes('fichier') || !att.length ? '' : att.filter((a) => ACCEPT[a] !== undefined).map((a) => ACCEPT[a]).join(',');
+  const fTxt = area({ rows: 3, placeholder: att.includes('texte') ? 'Ton texte, ou un mot pour l’administrateur' : 'Un mot pour l’administrateur (facultatif)', maxlength: 8000 });
+  const fLink = input({ type: 'url', placeholder: 'https://… (facultatif)' });
+  if (draft) { fTxt.value = draft.texte || ''; fLink.value = draft.lien || ''; }
+  const pick = picker({ accept, label: att.includes('image') && !att.includes('fichier') ? 'Ajouter des images' : att.includes('son') && !att.includes('fichier') ? 'Ajouter des sons' : 'Ajouter des fichiers' });
+  const bar = progressBar(); bar.hidden = true;
+  const send = h('button.btn.primary', { type: 'button', onclick: async () => {
+    const files = pick.files(), texte = fTxt.value.trim(), lien = fLink.value.trim();
+    if (!files.length && !texte && !lien) { toast('Ajoute un fichier, un texte ou un lien.', 'bad'); return; }
+    if (lien && !/^https?:\/\//.test(lien)) { toast('Le lien doit commencer par https://', 'bad'); return; }
+    send.disabled = true; send.classList.add('busy'); bar.hidden = false; bar.set(0);
+    try {
+      const pj = files.length ? await uploadAll(files, { bar: bar.set }) : null;
+      const r = { par: S.uid, type: 'envoi', t: TS() };
+      if (texte) r.texte = texte; if (lien) r.lien = lien; if (pj) r.pj = pj;
+      await put(`dev/rendus/${tid}/${newKey('dev/rendus/' + tid)}`, r);
+      await put(`dev/taches/${tid}/suivi/${S.uid}`, { etat: 'rendu', t: TS() });
+      fTxt.value = ''; fLink.value = ''; pick.clear();
+      toast('Travail envoyé à l’administrateur', 'good');
+    } catch (e) { toast(frError(e), 'bad'); }
+    finally { send.disabled = false; send.classList.remove('busy'); bar.hidden = true; }
+  } }, ic('send'), 'Envoyer mon travail');
+  const title = h('h2.card-t'), noteSlot = h('div');
+  const box = h('section.card#composer', title, noteSlot,
+    field('Texte', fTxt), pick.el, att.includes('lien') || !att.length ? field('Lien', fLink) : null, bar, h('div.form-foot', send));
+  box.__draft = () => ({ texte: fTxt.value, lien: fLink.value });
+  box.__state = (st) => {
+    title.textContent = st === 'a_revoir' ? 'Renvoyer une version corrigée' : 'Rendre mon travail';
+    fill(noteSlot, st === 'a_faire' ? h('div.note', ic('info'), h('span', 'Tu commences ? Dis-le à l’administrateur : '), h('button.btn.sm.ghost', { onclick: () => put(`dev/taches/${tid}/suivi/${S.uid}`, { etat: 'en_cours', t: TS() }).catch((e) => toast(frError(e), 'bad')) }, 'Je m’y mets')) : null);
+  };
+  return box;
+}
+
+/* L'administrateur valide le travail d'une personne, ou demande des corrections. */
+function review(t, tid, uid, ok) {
+  const fTxt = area({ rows: 4, placeholder: ok ? 'Un mot pour le remercier (facultatif)' : 'Ce qu’il faut corriger', maxlength: 8000 });
+  modal({ title: ok ? `Valider le travail de ${prenom(uid)}` : `Demander des corrections à ${prenom(uid)}`, body: h('div.form', field('Message', fTxt)), actions: [
+    { label: 'Annuler', kind: 'ghost' },
+    { label: ok ? 'Valider' : 'Envoyer', kind: ok ? 'good' : 'primary', onClick: async () => {
+      const texte = fTxt.value.trim();
+      if (!ok && !texte) throw new Error('Explique ce qu’il faut corriger.');
+      const r = { par: S.uid, type: 'avis', pour: uid, ok, t: TS() }; if (texte) r.texte = texte;
+      await put(`dev/rendus/${tid}/${newKey('dev/rendus/' + tid)}`, r);
+      await put(`dev/taches/${tid}/suivi/${uid}`, { etat: ok ? 'valide' : 'a_revoir', t: TS() });
+      const nt = S.taches[tid];
+      if (ok && nt && Object.keys(nt.pour || {}).every((u) => u === uid || etatDe(nt, u) === 'valide')) await patch('dev/taches/' + tid, { fini: true });
+      toast(ok ? 'Travail validé' : 'Demande envoyée', 'good');
+    } }
+  ] });
+}
+
+async function removeRendu(tid, r) {
+  if (!(await confirmBox('Supprimer ce rendu et ses fichiers ?', { ok: 'Supprimer', danger: true }))) return;
+  try {
+    await del(`dev/rendus/${tid}/${r.id}`);
+    for (const fid of Object.keys(r.pj || {})) await del('dev/pj/' + fid).catch(() => {});
+    toast('Rendu supprimé');
+  } catch (e) { toast(frError(e), 'bad'); }
+}
+
+async function removeTask(tid) {
+  const t = S.taches[tid];
+  if (!(await confirmBox(`Supprimer la tâche « ${t.titre} », ses rendus et tous leurs fichiers ?`, { ok: 'Supprimer', danger: true }))) return;
+  try {
+    const R = (await val('dev/rendus/' + tid)) || {};
+    const files = [...Object.keys(t.pj || {}), ...Object.values(R).flatMap((r) => Object.keys(r.pj || {}))];
+    for (const f of files) await del('dev/pj/' + f).catch(() => {});
+    await del('dev/rendus/' + tid); await del('dev/taches/' + tid);
+    location.hash = '#/taches'; toast('Tâche supprimée');
+  } catch (e) { toast(frError(e), 'bad'); }
+}
+
+/* Création ou modification d'une tâche (administrateur). */
+export function editTask(tid, preset = {}) {
+  const t = tid ? S.taches[tid] : { titre: '', texte: '', jeu: preset.jeu || jeuxList()[0]?.id || '', pour: {}, attendu: {}, priorite: 'normale', ...preset };
+  const fTitre = input({ value: t.titre, maxlength: 140, placeholder: 'Ex. : dessiner le portrait de Pascale en colère' });
+  const fTexte = area({ value: t.texte || '', rows: 6, maxlength: 8000, placeholder: 'Ce qu’il faut faire, les détails, les dimensions…' });
+  const fJeu = jeuSelect(t.jeu, 'Aucun jeu');
+  const majOpts = () => [['', 'Aucune'], ...Object.entries(S.majs || {}).filter(([, m]) => !fJeu.value || m.jeu === fJeu.value).map(([id, m]) => [id, m.nom])];
+  let fMaj = select(majOpts(), t.majId || '');
+  const majField = field('Mise à jour', fMaj);
+  fJeu.onchange = () => { const n = select(majOpts(), ''); fMaj.replaceWith(n); fMaj = n; };
+  const people = membresList();
+  const fPour = chips(people.map((m) => [m.id, m.nom]), Object.keys(t.pour || {}));
+  const fAtt = chips(ATTENDUS, Object.keys(t.attendu || {}));
+  const fDue = input({ type: 'date', value: t.echeance || '' });
+  const fPrio = chips([['normale', 'Normale'], ['haute', 'Prioritaire', 'fire']], [t.priorite || 'normale'], { single: true });
+  let keep = { ...(t.pj || {}) };
+  const oldList = h('div.ftiles');
+  const drawOld = () => fill(oldList, ...Object.entries(keep).map(([id, m]) => fileTile(id, m, { onRemove: () => { delete keep[id]; drawOld(); } })));
+  drawOld();
+  const pick = picker({ label: 'Joindre des fichiers de référence' });
+  const bar = progressBar(); bar.hidden = true;
+  const body = h('div.form', field('Titre', fTitre), field('Consignes', fTexte, 'Mise en forme : - liste, **gras**, [texte](https://lien).'),
+    h('div.form-2', field('Jeu', fJeu), majField),
+    h('div.field', h('span.lab', 'Confier à'), people.length ? fPour : h('p.muted.small', 'Personne dans l’équipe pour l’instant.')),
+    h('div.field', h('span.lab', 'À rendre'), fAtt),
+    h('div.form-2', field('Échéance', fDue), h('div.field', h('span.lab', 'Priorité'), fPrio)),
+    h('div.field', h('span.lab', 'Fichiers de référence'), oldList, pick.el), bar);
+  modal({ title: tid ? 'Modifier la tâche' : 'Nouvelle tâche', wide: true, body, actions: [
+    { label: 'Annuler', kind: 'ghost' },
+    { label: tid ? 'Enregistrer' : 'Créer la tâche', kind: 'primary', onClick: async () => {
+      const titre = fTitre.value.trim(); if (!titre) throw new Error('Donne un titre à la tâche.');
+      const files = pick.files(); bar.hidden = !files.length;
+      const added = files.length ? await uploadAll(files, { bar: bar.set }) : {};
+      const pour = Object.fromEntries(fPour.values().map((u) => [u, true]));
+      const data = { titre, texte: fTexte.value.trim(), jeu: fJeu.value || null, majId: fMaj.value || null, pour, attendu: Object.fromEntries(fAtt.values().map((a) => [a, true])),
+        echeance: fDue.value || null, priorite: fPrio.values()[0] || 'normale', pj: { ...keep, ...added }, modif: TS() };
+      if (!Object.keys(data.pj).length) data.pj = null;
+      if (tid) {
+        for (const fid of Object.keys(t.pj || {})) if (!keep[fid]) await del('dev/pj/' + fid).catch(() => {});
+        const suivi = { ...(t.suivi || {}) }; for (const u of Object.keys(suivi)) if (!pour[u]) suivi[u] = null;
+        await patch('dev/taches/' + tid, { ...data, suivi: Object.values(suivi).some(Boolean) ? Object.fromEntries(Object.entries(suivi).filter(([, v]) => v)) : null });
+        toast('Tâche enregistrée', 'good');
+      } else {
+        const k = newKey('dev/taches');
+        await put('dev/taches/' + k, { ...data, t: TS(), par: S.uid });
+        location.hash = '#/taches/' + k;
+        toast(Object.keys(pour).length ? `Tâche confiée à ${Object.keys(pour).map(prenom).join(', ')}` : 'Tâche créée', 'good');
+      }
+    } }
+  ] });
+}
