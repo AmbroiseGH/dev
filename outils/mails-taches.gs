@@ -8,6 +8,7 @@
    Mise en place (une fois) :
    1. Projet › Paramètres (roue dentée) › Propriétés du script › Ajouter : nom SECRET, valeur = le secret de la base.
    2. Choisir la fonction « installer » en haut, cliquer « Exécuter », accepter les autorisations.
+   Tu reçois une copie de chaque mail envoyé (copie cachée pour les tâches, un exemplaire « [Copie] » pour les mises à jour).
    « essai » t'envoie un exemple de chaque mail à toi seul ; « desinstaller » arrête tout.
    Mises à jour : à l'installation, la dernière nouveauté de nouveautes.json est annoncée une fois ;
    ensuite chaque nouvelle entrée (numéro n plus grand) part dans les minutes qui suivent sa mise en ligne. */
@@ -36,7 +37,7 @@ function verifier() {
     var data = { taches: lire_('dev/taches'), membres: lire_('dev/membres'), demandes: lire_('dev/demandes'), owner: lire_('dev/owner'), jeux: lire_('dev/jeux') };
     var plan = aEnvoyer(data, Date.now(), depuis, ATTENTE);
     plan.mails.forEach(function (m) {
-      MailApp.sendEmail({ to: m.email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' });
+      MailApp.sendEmail({ to: m.email, bcc: moi_(), subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' });
       m.taches.forEach(function (t) { ecrire_('dev/taches/' + t.id + '/notif/' + m.uid, true); });
     });
     plan.sansMail.forEach(function (x) { ecrire_('dev/taches/' + x.tid + '/notif/' + x.uid, true); });
@@ -97,6 +98,10 @@ function annoncerMaj_(data) {
   if (!plan) return;
   props.setProperty('MAJ_VU', String(plan.n)); // noté avant l'envoi : jamais deux fois le même mail
   plan.mails.forEach(function (m) { MailApp.sendEmail({ to: m.email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' }); });
+  // ta copie : un seul exemplaire (le mail est le même pour tout le monde), avec la liste des destinataires
+  if (plan.mails.length) MailApp.sendEmail({ to: moi_(), subject: '[Copie] ' + plan.mails[0].sujet, name: 'Dev · nos jeux',
+    htmlBody: '<p style="font-family:Arial,sans-serif;color:#7a6e64;font-size:13px">Envoyé à : ' + esc_(plan.mails.map(function (m) { return m.email; }).join(', ')) + '</p>' + plan.mails[0].html,
+    body: 'Envoyé à : ' + plan.mails.map(function (m) { return m.email; }).join(', ') + '\n\n' + plan.mails[0].texte });
 }
 
 /* Logique pure : quelles nouveautés annoncer (vu = dernier numéro déjà annoncé, null la première fois), et à qui. */
@@ -146,6 +151,8 @@ function essai() {
 
 function jour_(s) { var p = String(s).split('-'); var mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']; return p.length === 3 ? Number(p[2]) + ' ' + mois[Number(p[1]) - 1] : s; }
 function esc_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+/* Ton adresse (le compte qui a installé le script) : tu reçois en copie cachée chaque mail envoyé aux collaborateurs. */
+function moi_() { return Session.getEffectiveUser().getEmail(); }
 function secret_() { var s = PropertiesService.getScriptProperties().getProperty('SECRET'); if (!s) throw new Error('Ajoute la propriété SECRET (le secret de la base) dans les paramètres du projet.'); return s; }
 function lire_(path) {
   var r = UrlFetchApp.fetch(BASE + '/' + path + '.json?auth=' + encodeURIComponent(secret_()), { muteHttpExceptions: true });
