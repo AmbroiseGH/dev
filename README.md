@@ -21,6 +21,9 @@ Adresse : https://ambroisegh.github.io/dev/
 3. Realtime Database › Règles : coller le contenu de `regles-firebase.json` et publier. Ce fichier contient aussi les règles des statistiques du jeu et du formulaire : c’est le seul à coller.
 4. Ouvrir l’appli dans le navigateur où la page des statistiques (stats.html) a déjà servi, créer son compte, puis « Je suis l’administrateur ». Le secret de la base sert une seule fois, il n’est jamais enregistré par l’appli.
 
+## Mails aux collaborateurs
+Quand l’administrateur confie des tâches, chaque personne reçoit un mail qui les résume, 5 minutes après le dernier ajout (chaque nouvelle tâche relance l’attente, pour n’envoyer qu’un mail). C’est le script `outils/mails-taches.gs`, à coller une fois dans Google Apps Script (script.google.com, gratuit) : le mail part du compte Gmail de l’administrateur. La marche à suivre est en tête du fichier.
+
 ## Où sont rangées les données
 Tout est dans la base Firebase Realtime Database `ifmkgames`, sous `dev/` (les statistiques `s/` et le formulaire `fb/`, `tr/`, `trp/`, `trt/`, `ret/` restent à leur place). Les fichiers rendus sont rangés dans la base elle-même, découpés en morceaux, 20 Mo au plus par fichier. Le plan gratuit de Firebase offre 1 Go de stockage et 10 Go de téléchargement par mois : pour de gros fichiers (vidéos, sons longs), mieux vaut rendre un lien.
 
