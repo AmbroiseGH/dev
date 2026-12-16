@@ -144,7 +144,7 @@ onAuth((user) => {
   loaded.owner = loaded.me = false;
   if (!READY || !user) { showLogin(); return; }
   showBoot();
-  stops.push(watch('dev/owner', (o, _, e) => { if (e) { authCard(h('h1', 'Base inaccessible'), h('p', 'L’appli n’arrive pas à lire sa base. Les règles de sécurité de Firebase sont-elles à jour ?'), h('div.auth-links', h('button.link', { onclick: () => logout() }, 'Se déconnecter'))); return; } S.owner = o; loaded.owner = true; decide(); }));
+  stops.push(watch('dev/owner', (o, _, e) => { if (e) { authCard(h('h1', 'Base inaccessible'), h('p', 'L’appli n’a pas encore le droit de lire sa base : les règles de sécurité de Firebase ne sont pas encore les siennes.'), h('p.small', 'Administrateur : colle le fichier regles-firebase.json dans Firebase › Realtime Database › Règles, publie, puis recharge cette page.'), h('button.btn.primary.wide', { type: 'button', onclick: () => location.reload() }, 'Recharger'), h('div.auth-links', h('button.link', { onclick: () => logout() }, 'Se déconnecter'))); return; } S.owner = o; loaded.owner = true; decide(); }));
   stops.push(watch('dev/membres/' + user.uid, (m) => { S.me = m; loaded.me = true; decide(); }));
 });
 
