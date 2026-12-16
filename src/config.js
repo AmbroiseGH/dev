@@ -2,11 +2,12 @@
    Ces valeurs sont publiques par nature : elles disent seulement à quel projet parler.
    Ce qui protège les données, ce sont les comptes et le fichier de règles (regles-firebase.json). */
 export const FIREBASE = {
-  apiKey: '',                 // à remplir : Paramètres du projet › Général › Vos applications › dev
+  apiKey: 'AIzaSyAdsJb_dO48lX1J0nwBdsLQdIqy9hmjDis',   // Paramètres du projet › Général › Vos applications › dev
   authDomain: 'ifmkgames.firebaseapp.com',
   databaseURL: 'https://ifmkgames-default-rtdb.europe-west1.firebasedatabase.app',
   projectId: 'ifmkgames',
-  appId: ''
+  messagingSenderId: '349981378553',
+  appId: '1:349981378553:web:035fbcef2d3fa685bf9f28'
 };
 
 /* Tests : ?emu sur localhost branche l'appli sur les émulateurs Firebase (tests/README). */
