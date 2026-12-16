@@ -1,0 +1,13 @@
+[
+  {
+    "n": 1,
+    "date": "2026-12-16",
+    "titre": "Un bouton « ? » sur les idées",
+    "points": [
+      "Sous le pouce de chaque idée et de chaque bug, un nouveau bouton « ? » veut dire « je n’ai pas tout compris ».",
+      "L’auteur voit combien de personnes l’ont touché, et qui, en ouvrant l’idée : il peut alors préciser son texte avec « Modifier ».",
+      "Quand l’auteur précise son texte, les « ? » repartent de zéro. Touche-le encore si c’est toujours flou."
+    ],
+    "lien": "#/idees"
+  }
+]

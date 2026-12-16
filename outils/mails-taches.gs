@@ -1,4 +1,5 @@
-/* Dev : un mail aux collaborateurs quand l'administrateur leur confie des tâches.
+/* Dev : un mail aux collaborateurs quand l'administrateur leur confie des tâches,
+   et un mail à toute l'équipe à chaque mise à jour de l'appli (liste nouveautes.json du dépôt).
    Script Google Apps Script (script.google.com), lancé chaque minute par un déclencheur.
    Il attend 5 minutes sans nouvelle tâche (chaque ajout ou modification relance l'attente),
    puis envoie à chaque personne UN mail qui résume toutes les tâches qu'on vient de lui confier.
@@ -7,7 +8,9 @@
    Mise en place (une fois) :
    1. Projet › Paramètres (roue dentée) › Propriétés du script › Ajouter : nom SECRET, valeur = le secret de la base.
    2. Choisir la fonction « installer » en haut, cliquer « Exécuter », accepter les autorisations.
-   « essai » t'envoie un exemple de mail à toi seul ; « desinstaller » arrête tout. */
+   « essai » t'envoie un exemple de chaque mail à toi seul ; « desinstaller » arrête tout.
+   Mises à jour : à l'installation, la dernière nouveauté de nouveautes.json est annoncée une fois ;
+   ensuite chaque nouvelle entrée (numéro n plus grand) part dans les minutes qui suivent sa mise en ligne. */
 
 var BASE = 'https://ifmkgames-default-rtdb.europe-west1.firebasedatabase.app';
 var APPLI = 'https://ambroisegh.github.io/dev/';
@@ -37,6 +40,7 @@ function verifier() {
       m.taches.forEach(function (t) { ecrire_('dev/taches/' + t.id + '/notif/' + m.uid, true); });
     });
     plan.sansMail.forEach(function (x) { ecrire_('dev/taches/' + x.tid + '/notif/' + x.uid, true); });
+    annoncerMaj_(data);
   } finally { verrou.releaseLock(); }
 }
 
@@ -83,6 +87,50 @@ function aEnvoyer(d, now, depuis, attente) {
   return { mails: mails, sansMail: sansMail, attendre: false };
 }
 
+/* Mises à jour de l'appli : nouveautes.json est publié avec l'appli (GitHub Pages). */
+function annoncerMaj_(data) {
+  var props = PropertiesService.getScriptProperties();
+  var r = UrlFetchApp.fetch(APPLI + 'nouveautes.json?t=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return;
+  var vu = props.getProperty('MAJ_VU');
+  var plan = majAEnvoyer(JSON.parse(r.getContentText()), vu === null ? null : Number(vu), data);
+  if (!plan) return;
+  props.setProperty('MAJ_VU', String(plan.n)); // noté avant l'envoi : jamais deux fois le même mail
+  plan.mails.forEach(function (m) { MailApp.sendEmail({ to: m.email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' }); });
+}
+
+/* Logique pure : quelles nouveautés annoncer (vu = dernier numéro déjà annoncé, null la première fois), et à qui. */
+function majAEnvoyer(liste, vu, d) {
+  var L = (liste || []).filter(function (x) { return x && typeof x.n === 'number' && x.titre; }).sort(function (a, b) { return a.n - b.n; });
+  if (!L.length) return null;
+  var dernier = L[L.length - 1];
+  var neuves = vu === null ? [dernier] : L.filter(function (x) { return x.n > vu; });
+  if (!neuves.length) return null;
+  neuves.reverse();
+  var M = d.membres || {}, D = d.demandes || {};
+  var sujet = neuves.length > 1 ? 'Dev · ' + neuves.length + ' nouveautés dans l’appli' : 'Dev · Nouveauté : ' + neuves[0].titre;
+  var mails = [];
+  Object.keys(M).forEach(function (uid) {
+    var email = D[uid] && D[uid].email;
+    if (uid === d.owner || !email) return;
+    var prenom = String((M[uid].nom || '').split(/\s+/)[0] || '');
+    var texte = 'Bonjour ' + prenom + ',\n\nL’appli Dev vient d’être mise à jour :\n\n' + neuves.map(function (x) {
+      return x.titre + '\n' + (x.points || []).map(function (p) { return '- ' + p; }).join('\n') + '\n' + APPLI + (x.lien || '');
+    }).join('\n\n') + '\n\nÀ bientôt dans Dev !';
+    var html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#2a211b;max-width:560px">'
+      + '<p>Bonjour ' + esc_(prenom) + ',</p><p>L’appli Dev vient d’être mise à jour :</p>'
+      + neuves.map(function (x) {
+        return '<div style="padding:12px 14px;border:1px solid #eadfd3;border-radius:10px;margin-bottom:10px">'
+          + '<div style="color:#c4541a;font-weight:bold;font-size:16px">' + esc_(x.titre) + '</div>'
+          + '<ul style="margin:8px 0 0;padding-left:20px;color:#2a211b">' + (x.points || []).map(function (p) { return '<li style="margin:4px 0">' + esc_(p) + '</li>'; }).join('') + '</ul></div>';
+      }).join('')
+      + '<p style="margin-top:18px"><a href="' + APPLI + (neuves[0].lien || '') + '" style="background:#f07a2a;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:bold">Voir dans Dev</a></p>'
+      + '<p style="color:#9c948a;font-size:12px">Mail envoyé par l’appli Dev de l’équipe.</p></div>';
+    mails.push({ uid: uid, email: email, sujet: sujet, texte: texte, html: html });
+  });
+  return { n: dernier.n, mails: mails, neuves: neuves };
+}
+
 function essai() {
   var moi = Session.getActiveUser().getEmail();
   var plan = aEnvoyer({ owner: 'a', membres: { b: { nom: 'Léa Martin' } }, demandes: { b: { email: moi } },
@@ -90,7 +138,10 @@ function essai() {
     taches: { x1: { titre: 'Dessiner Pascale en colère', jeu: 'coc', echeance: '2026-12-22', priorite: 'haute', pour: { b: true }, t: 1 },
               x2: { titre: 'Enregistrer la voix de Mathieu', jeu: 'coc', pour: { b: true }, t: 1 } } }, 10 * 60 * 1000, 0, ATTENTE);
   plan.mails.forEach(function (m) { MailApp.sendEmail({ to: moi, subject: '[Essai] ' + m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' }); });
-  Logger.log('Exemple envoyé à ' + moi);
+  var liste = JSON.parse(UrlFetchApp.fetch(APPLI + 'nouveautes.json?t=' + Date.now()).getContentText());
+  var maj = majAEnvoyer(liste, null, { owner: 'a', membres: { b: { nom: 'Léa Martin' } }, demandes: { b: { email: moi } } });
+  if (maj) maj.mails.forEach(function (m) { MailApp.sendEmail({ to: moi, subject: '[Essai] ' + m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' }); });
+  Logger.log('Exemples envoyés à ' + moi);
 }
 
 function jour_(s) { var p = String(s).split('-'); var mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']; return p.length === 3 ? Number(p[2]) + ' ' + mois[Number(p[1]) - 1] : s; }

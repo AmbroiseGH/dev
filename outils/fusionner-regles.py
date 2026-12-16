@@ -124,7 +124,7 @@ dev = {
   "idees": {
     ".read": PERM('idees'),
     "$iid": {
-      ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || (root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && newData.child('statut').val() === 'nouveau' && !newData.child('rep').exists() && !newData.child('votes').exists()) || (!newData.exists() && data.child('par').val() === auth.uid && data.child('statut').val() === 'nouveau'))))",
+      ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || (root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && newData.child('statut').val() === 'nouveau' && !newData.child('rep').exists() && !newData.child('votes').exists() && !newData.child('flous').exists()) || (!newData.exists() && data.child('par').val() === auth.uid && data.child('statut').val() === 'nouveau'))))",
       ".validate": "newData.hasChildren(['type', 'titre', 'par', 't', 'statut'])",
       "type": {".validate": "newData.val() === 'idee' || newData.val() === 'bug'"},
       "titre": {".write": "auth != null && data.parent().child('par').val() === auth.uid && data.parent().child('statut').val() === 'nouveau' && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true", ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 160"},
@@ -144,6 +144,7 @@ dev = {
         "$other": {".validate": False}
       }},
       "votes": {"$uid": {".write": "auth != null && auth.uid === $uid && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true", ".validate": "newData.val() === true"}},
+      "flous": {".write": "auth != null && !newData.exists() && data.parent().child('par').val() === auth.uid", "$uid": {".write": "auth != null && auth.uid === $uid && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true", ".validate": "newData.val() === true"}},
       "$other": {".validate": False}
     }
   },

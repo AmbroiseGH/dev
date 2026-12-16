@@ -442,7 +442,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 /* ---------- idées et bugs ---------- */
 .ideas { display: flex; flex-direction: column; gap: 12px; }
 .idea { display: flex; gap: 0; padding: 0; overflow: hidden; }
-.idea-vote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 64px; flex: none; border: 0; border-right: 1px solid var(--line); background: var(--soft); cursor: pointer; color: var(--ink2); font-size: 15px; }
+.idea-side { display: flex; flex-direction: column; width: 64px; flex: none; border-right: 1px solid var(--line); background: var(--soft); }
+.idea-vote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1; min-height: 58px; border: 0; background: transparent; cursor: pointer; color: var(--ink2); font-size: 15px; }
+.idea-vote.flou { border-top: 1px solid var(--line); }
+.idea-vote.flou.on { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.idea-flou { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--ink); font-size: 14px; }
+.idea-flou .ic { width: 17px; height: 17px; flex: none; color: var(--warn); margin-top: 1px; }
 .idea-vote.on { background: var(--brand-soft); color: var(--brand-text); }
 .idea-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; border: 0; background: transparent; padding: 14px 16px; cursor: pointer; color: var(--ink); }
 .idea-main:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); }
@@ -574,3 +579,10 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   #toasts { bottom: calc(var(--tabbar) + 18px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Quoi de neuf */
+.news { display: flex; flex-direction: column; gap: 12px; }
+.news-i { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.news-i b { color: var(--brand-text); font-size: 16px; }
+.news-i ul { margin: 8px 0 0; padding-left: 20px; }
+.news-i li { margin: 4px 0; }

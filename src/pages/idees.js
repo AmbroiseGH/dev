@@ -43,15 +43,20 @@ export function render(view, [id]) {
 
 function ideaCard(i) {
   const votes = Object.keys(i.votes || {}), mine = !!i.votes?.[S.uid];
+  const flous = Object.keys(i.flous || {}), flou = !!i.flous?.[S.uid];
   const st = ST[i.type]?.[i.statut] || ['?', ''];
   return h('article.card.idea' + (i.type === 'bug' ? '.bug' : ''),
-    h('button.idea-vote' + (mine ? '.on' : ''), { type: 'button', title: mine ? 'Retirer mon soutien' : 'Soutenir', 'aria-pressed': mine ? 'true' : 'false', onclick: () => vote(i, !mine) }, ic('thumb'), h('b', String(votes.length))),
+    h('div.idea-side',
+      h('button.idea-vote' + (mine ? '.on' : ''), { type: 'button', title: mine ? 'Retirer mon soutien' : 'Soutenir', 'aria-pressed': mine ? 'true' : 'false', onclick: () => vote(i, !mine) }, ic('thumb'), h('b', String(votes.length))),
+      h('button.idea-vote.flou' + (flou ? '.on' : ''), { type: 'button', title: flou ? 'J’ai compris finalement' : 'Je n’ai pas tout compris', 'aria-label': 'Pas tout compris', 'aria-pressed': flou ? 'true' : 'false', onclick: () => pasCompris(i, !flou) }, ic('question'), h('b', String(flous.length)))),
     h('button.idea-main', { type: 'button', onclick: () => open(i.id) },
       h('div.idea-h', h('span.idea-k', ic(i.type === 'bug' ? 'bug' : 'bulb'), i.type === 'bug' ? 'Bug' : 'Idée'), jeuTag(i.jeu), pill(st[0], st[1])),
       h('b.idea-t', i.titre),
       i.texte ? h('p.idea-x', i.texte.length > 180 ? i.texte.slice(0, 180) + '…' : i.texte) : null,
       h('div.idea-f', avatar(i.par, 'xs'), h('span', `${prenom(i.par)} · ${ago(i.t)}`), i.pj ? h('span', ic('image'), String(Object.keys(i.pj).length)) : null, i.rep ? h('span.idea-rep', ic('chat'), 'Réponse de l’administrateur') : null)));
 }
+const pasCompris = (i, on) => put(`dev/idees/${i.id}/flous/${S.uid}`, on ? true : null)
+  .then(() => { if (on) toast(i.par === S.uid ? 'Noté' : `${prenom(i.par)} verra qu’il faut préciser`); }).catch((e) => toast(frError(e), 'bad'));
 const vote = (i, on) => put(`dev/idees/${i.id}/votes/${S.uid}`, on ? true : null).catch((e) => toast(frError(e), 'bad'));
 
 function open(id) {
@@ -64,6 +69,7 @@ function open(id) {
     i.type === 'bug' && (i.version || i.appareil) ? h('p.muted.small', ic('info'), [i.version, i.appareil].filter(Boolean).join(' · ')) : null,
     fileList(i.pj),
     h('p.muted.small', `${Object.keys(i.votes || {}).length} soutien(s)${Object.keys(i.votes || {}).length ? ' : ' + Object.keys(i.votes).map(prenom).join(', ') : ''}`),
+    Object.keys(i.flous || {}).length ? h('p.idea-flou', ic('question'), `Pas tout compris : ${Object.keys(i.flous).map(prenom).join(', ')}.${i.par === S.uid && i.statut === 'nouveau' ? ' Tu peux préciser ton texte avec « Modifier ».' : ''}`) : null,
     i.rep && !S.admin ? h('div.msg.avis.ok', h('div.msg-h', h('b', 'Réponse de l’administrateur')), h('div.msg-b', { html: linkify(i.rep) })) : null
   ];
   let fSt, fRep;
@@ -107,7 +113,11 @@ function edit(id, type0) {
     { label: 'Annuler', kind: 'ghost' },
     { label: id ? 'Enregistrer' : 'Envoyer', kind: 'primary', onClick: async () => {
       const titre = fTitre.value.trim(); if (!titre) throw new Error('Donne un titre.');
-      if (id) { await patch('dev/idees/' + id, { titre, texte: fTexte.value.trim() }); toast('Modifié', 'good'); return; }
+      if (id) {
+        const texte = fTexte.value.trim(), avant = S.idees?.[id] || {}, precise = (titre !== avant.titre || texte !== (avant.texte || '')) && avant.flous;
+        await patch('dev/idees/' + id, precise ? { titre, texte, flous: null } : { titre, texte });
+        toast(precise ? 'Modifié : les « ? » sont remis à zéro' : 'Modifié', 'good'); return;
+      }
       if (!can('idees')) throw new Error('Tu n’as pas la permission de proposer des idées.');
       const files = pick.files(); bar.hidden = !files.length;
       const pj = files.length ? await uploadAll(files, { compress: true, bar: bar.set }) : null;

@@ -20,4 +20,15 @@ p = aEnvoyer(base(T), t0 + 20 * MIN, 0, W); ok(p.mails.length === 0 && !p.attend
 T.c = { titre: 'Sans mail', pour: { X: true }, t: t0 + 30 * MIN }; p = aEnvoyer(base(T), t0 + 40 * MIN, 0, W); ok(p.sansMail.length === 1 && p.mails.length === 0, 'compte sans e-mail marqué sans mail');
 T.d = { titre: 'Ancienne', pour: { T: true }, t: t0 }; p = aEnvoyer(base(T), t0 + 40 * MIN, t0 + MIN, W); ok(!p.mails.some((m) => m.taches.some((x) => x.id === 'd')), 'tâches d’avant l’installation ignorées');
 T.e = { titre: 'Finie', pour: { T: true }, t: t0 + 30 * MIN, fini: true }; p = aEnvoyer(base(T), t0 + 40 * MIN, 0, W); ok(!p.mails.some((m) => m.taches.some((x) => x.id === 'e')), 'tâche terminée ignorée');
+/* mails des mises à jour (nouveautes.json) */
+const { majAEnvoyer } = ctx;
+const N = JSON.parse(readFileSync(new URL('../nouveautes.json', import.meta.url), 'utf8'));
+ok(Array.isArray(N) && N.every((x) => typeof x.n === 'number' && x.titre && x.date && Array.isArray(x.points)), 'nouveautes.json bien formé');
+ok(new Set(N.map((x) => x.n)).size === N.length, 'numéros de nouveautés uniques');
+const L = [{ n: 1, titre: 'Un', points: ['a'] }, { n: 2, titre: 'Deux <b>', points: ['b'], lien: '#/idees' }];
+let m = majAEnvoyer(L, null, base({}));
+ok(m && m.n === 2 && m.neuves.length === 1 && m.mails.length === 2, 'première fois : seulement la dernière, à tous sauf l’admin et les sans e-mail');
+ok(m.mails[0].html.includes('Deux &lt;b&gt;') && m.mails[0].texte.includes('#/idees') && /Nouveauté : Deux/.test(m.mails[0].sujet), 'contenu du mail de mise à jour');
+ok(majAEnvoyer(L, 2, base({})) === null, 'déjà annoncée : rien');
+m = majAEnvoyer([...L, { n: 3, titre: 'Trois', points: [] }], 1, base({})); ok(m.n === 3 && m.neuves.length === 2 && /2 nouveautés/.test(m.mails[0].sujet) && m.neuves[0].n === 3, 'plusieurs nouveautés dans un seul mail, la plus récente en premier');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);

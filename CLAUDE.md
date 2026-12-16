@@ -23,9 +23,12 @@ Appli web de l’équipe qui crée nos jeux (Clash of Cab’s, Beast Brawl!) : t
 ## Mails des tâches
 `outils/mails-taches.gs` (Google Apps Script du propriétaire, déclencheur chaque minute, secret de la base dans les propriétés du script) : 5 minutes après la dernière tâche ajoutée ou modifiée, un mail par collaborateur résume ses nouvelles tâches (adresse = `dev/demandes/<uid>/email`), puis `dev/taches/<id>/notif/<uid>` = true. Logique pure `aEnvoyer` testée par `node tests/mails.mjs`. Le recopier dans Apps Script après chaque changement.
 
+## Nouveautés (mail de mise à jour)
+**À chaque mise à jour visible de l’appli, ajouter une entrée en tête de `nouveautes.json`** (`n` = numéro suivant, `date`, `titre`, `points` en phrases simples, `lien` facultatif comme `#/idees`). Une fois en ligne, le même script envoie dans les minutes qui suivent un mail « Nouveauté » à tous les membres sauf l’administrateur (propriété `MAJ_VU` = dernier numéro annoncé ; à la première installation, seule la dernière entrée part ; logique pure `majAEnvoyer`). Dans l’appli, chaque membre (pas l’administrateur) voit aussi une fois la fenêtre « Quoi de neuf » (localStorage `dev-nouveautes-vu`, `?nouveautes` la force ; jamais sous Playwright).
+
 ## Règles de sécurité
 - `regles-firebase.json` est le fichier unique collé dans la console : il est **généré** par `outils/fusionner-regles.py` à partir des règles du formulaire et des statistiques (dépôt clashofcabs, `formulaire/regles-firebase.json`). Ne pas le modifier à la main : changer le script, régénérer, puis `node tests/rules.mjs`.
-- Seul l’administrateur écrit le contenu ; un collaborateur écrit seulement son état sur les tâches qu’on lui confie (`en_cours`, `rendu`), ses rendus, ses fichiers, ses idées (tant qu’elles sont « nouvelles »), ses votes, ses messages, sa présence, son nom et sa couleur.
+- Seul l’administrateur écrit le contenu ; un collaborateur écrit seulement son état sur les tâches qu’on lui confie (`en_cours`, `rendu`), ses rendus, ses fichiers, ses idées (tant qu’elles sont « nouvelles »), ses votes et ses « ? » (`flous/<uid>` : pas tout compris ; l’auteur les remet à zéro en précisant son texte), ses messages, sa présence, son nom et sa couleur.
 
 ## Tests
 Voir `tests/README.md` : émulateurs Firebase, `node tests/rules.mjs` (règles, doit finir par OK) et `node tests/e2e.cjs` (parcours complet administrateur + collaboratrice sur téléphone, captures). Les relancer après tout changement de logique ou de règles, et regarder les captures après un changement visuel.

@@ -2,7 +2,7 @@
 import { READY, EMU, SECRET_KEY } from './config.js';
 import { onAuth, loginGoogle, loginMail, signupMail, resetMail, logout, val, put, watch, presence, putWithSecret, frError, TS, newKey, limitToLast, providerOf } from './fb.js';
 import { S, emit, onState, can, groupeTache, etatDe } from './state.js';
-import { h, ic, $, $$, toast, clear, field, input, fill } from './ui.js';
+import { h, ic, $, $$, toast, clear, field, input, fill, modal } from './ui.js';
 import { icon, GOOGLE } from './icons.js';
 import { SEED_JEUX, SEED_MAJ } from './seed.js';
 import { avatar, counter } from './pages/common.js';
@@ -188,6 +188,21 @@ function enterApp() {
   syncCond();
   buildShell();
   route();
+  setTimeout(nouveautes, 1200);
+}
+/* « Quoi de neuf » : la nouveauté de nouveautes.json pas encore vue sur cet appareil (la même que le mail de mise à jour). */
+const VU_KEY = 'dev-nouveautes-vu';
+async function nouveautes() {
+  const force = /[?&]nouveautes/.test(location.search);
+  if (!inApp || (!force && (S.admin || navigator.webdriver))) return;
+  let L; try { L = await (await fetch('nouveautes.json', { cache: 'no-cache' })).json(); } catch { return; }
+  L = (L || []).filter((x) => x && typeof x.n === 'number').sort((a, b) => b.n - a.n);
+  const vu = Number(localStorage.getItem(VU_KEY) || 0);
+  const neuves = force ? L.slice(0, 1) : L.filter((x) => x.n > vu).slice(0, 3);
+  if (!neuves.length || !inApp) return;
+  localStorage.setItem(VU_KEY, String(L[0].n));
+  modal({ title: 'Quoi de neuf dans Dev', body: h('div.news', neuves.map((x) => h('div.news-i', h('b', x.titre), h('ul', (x.points || []).map((p) => h('li', p)))))),
+    actions: [{ label: 'Plus tard', kind: 'ghost' }, ...(neuves[0].lien ? [{ label: 'Voir', kind: 'primary', onClick: () => { location.hash = neuves[0].lien; } }] : [])] });
 }
 /* Écoutes qui dépendent des permissions (elles peuvent changer pendant que l'appli est ouverte). */
 function syncCond() {

@@ -143,6 +143,12 @@ await expect('B corrige son titre', true, b.put('dev/idees/i1/titre', 'Neige à 
 await expect('C ne corrige pas le titre de B', false, c.put('dev/idees/i1/titre', 'Pirate'));
 await expect('C soutient l’idée', true, c.put(`dev/idees/i1/votes/${C.uid}`, true));
 await expect('C ne vote pas pour B', false, c.put(`dev/idees/i1/votes/${B.uid}`, true));
+await expect('C n’a pas tout compris', true, c.put(`dev/idees/i1/flous/${C.uid}`, true));
+await expect('C ne met pas de « ? » au nom de B', false, c.put(`dev/idees/i1/flous/${B.uid}`, true));
+await expect('C ne remet pas les « ? » à zéro', false, c.del('dev/idees/i1/flous'));
+await expect('B précise son texte et remet les « ? » à zéro', true, b.patch('dev/idees/i1', { texte: 'Plus clair', flous: null }));
+await expect('B ne met pas de « ? » pour C', false, b.put('dev/idees/i1/flous', { [C.uid]: true }));
+await expect('idée créée avec des « ? » refusée', false, b.put('dev/idees/i4', { type: 'idee', titre: 'X', par: B.uid, t: TS, statut: 'nouveau', flous: { [C.uid]: true } }));
 await expect('C ne change pas l’état', false, c.put('dev/idees/i1/statut', 'fait'));
 await expect('A change l’état et répond', true, a.patch('dev/idees/i1', { statut: 'retenu', rep: 'Bonne idée' }));
 await expect('B ne corrige plus une idée retenue', false, b.put('dev/idees/i1/titre', 'Encore'));
