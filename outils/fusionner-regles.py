@@ -93,6 +93,7 @@ dev = {
         "pour": {".validate": "newData.isString() && newData.val().length <= 128"},
         "ok": {".validate": "newData.isBoolean()"},
         "modif": {".validate": NOW},
+        "duree": {".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1440"},
         "idee": {".validate": "newData.isString() && newData.val().length <= 40 && root.child('dev/idees/' + newData.val() + '/par').val() === newData.parent().child('par').val()"},
         "pj": {"$fid": {
           ".validate": "newData.hasChildren(['nom', 'type', 'taille'])",

@@ -14,7 +14,7 @@ function activite() {
   const total = gens.reduce((x, m) => x + m.a.pts, 0), max = Math.max(1, ...gens.map((m) => m.a.pts));
   const detail = (m) => modal({ title: `Activité de ${prenom(m.id)}`, body: h('div.act-detail',
     h('div.mini-tiles', h('div.mt.hero', h('b', String(m.a.pts)), h('span', 'points')), h('div.mt', h('b', total ? Math.round((100 * m.a.pts) / total) + ' %' : '–'), h('span', 'de l’activité de l’équipe')), h('div.mt', h('b', '+' + m.a.sem), h('span', 'ces 7 derniers jours'))),
-    h('table.act-t', h('tbody', BAREME.filter(([k]) => m.a.n?.[k]).map(([k, p, , l]) => h('tr', h('td', l), h('td.num', '× ' + m.a.n[k]), h('td.num', h('b', String(p * m.a.n[k]) + ' pts')))))),
+    h('table.act-t', h('tbody', BAREME.filter(([k]) => m.a.n?.[k]).map(([k, p, , l]) => h('tr', h('td', l), h('td.num', k === 'temps' ? '' : '× ' + m.a.n[k]), h('td.num', h('b', String(p * m.a.n[k]) + ' pts')))))),
     !m.a.pts ? h('p.muted', 'Pas encore de points.') : null) });
   const rows = gens.map((m, i) => h('button.act-row', { type: 'button', onclick: () => detail(m) },
     h('span.act-rk', String(i + 1)), avatar(m.id, 'sm'),

@@ -113,6 +113,8 @@ await expect('lien non web refusé', false, b.put('dev/rendus/t1/r9', { par: B.u
 await expect('B ne rend pas au nom de C', false, b.put('dev/rendus/t1/r2', { par: C.uid, type: 'envoi', t: TS }));
 await expect('B ne s’écrit pas d’avis', false, b.put('dev/rendus/t1/r3', { par: B.uid, type: 'avis', ok: true, t: TS }));
 await expect('B modifie son rendu', true, b.patch('dev/rendus/t1/r1', { texte: 'Changé', modif: TS }));
+await expect('B indique son temps passé', true, b.patch('dev/rendus/t1/r1', { duree: 90 }));
+await expect('temps passé absurde refusé', false, b.patch('dev/rendus/t1/r1', { duree: 99999 }));
 await expect('B ne change pas la date d’envoi', false, b.put('dev/rendus/t1/r1/t', 1000));
 await expect('B ne transforme pas son rendu en avis', false, b.put('dev/rendus/t1/r1/type', 'avis'));
 await expect('B répond par une fiche idée (idée liée à la tâche)', true, b.put('dev/idees/fi1', { type: 'idee', titre: 'Fiche', par: B.uid, t: TS, statut: 'nouveau', tache: 't1' }));

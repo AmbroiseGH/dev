@@ -2,6 +2,7 @@
    l'administrateur valide ou demande des corrections. */
 import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList, can } from '../state.js';
 import { nouvelleIdee } from './idees.js';
+import { DUREES, fmtDuree } from '../activite.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
 import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, seg, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
 import { head, back, card, avatar, who, jeuTag, jeuSelect } from './common.js';
@@ -119,12 +120,28 @@ function thread(rendus, tid) {
   return h('div.thread', R.map((r) => r.type === 'avis'
     ? h('div.msg.avis' + (r.ok ? '.ok' : '.ko'), h('div.msg-h', avatar(r.par, 'xs'), h('b', prenom(r.par)), h('span', r.ok ? ` a validé le travail de ${prenom(r.pour)}` : ` demande des corrections à ${prenom(r.pour)}`), h('small', ago(r.t))),
       r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null)
-    : h('div.msg.envoi' + (r.par === S.uid || S.admin ? '.del' : ''), h('div.msg-h', avatar(r.par, 'xs'), h('b', nom(r.par)), h('span', r.idee ? ' a rendu une fiche idée' : ' a rendu son travail'), h('small', ago(r.t) + (r.modif ? ` · modifié ${ago(r.modif)}` : '')),
+    : h('div.msg.envoi' + (r.par === S.uid || S.admin ? '.del' : ''), h('div.msg-h', avatar(r.par, 'xs'), h('b', nom(r.par)), h('span', r.idee ? ' a rendu une fiche idée' : ' a rendu son travail'), h('small', ago(r.t) + (r.modif ? ` · modifié ${ago(r.modif)}` : '')), r.duree ? h('span.pill.plain.duree', ic('clock'), fmtDuree(r.duree)) : null,
       h('span.msg-acts', r.par === S.uid && !r.idee ? h('button.icon-btn.sm', { title: 'Modifier mon rendu', 'aria-label': 'Modifier mon rendu', onclick: () => editRendu(tid, r) }, ic('edit')) : null,
         (r.par === S.uid || S.admin) ? h('button.icon-btn.sm', { title: 'Supprimer ce rendu', 'aria-label': 'Supprimer ce rendu', onclick: () => removeRendu(tid, r) }, ic('trash')) : null)),
       r.idee ? ideeRendu(r) : r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null,
       r.lien ? h('a.msg-link', { href: r.lien, target: '_blank', rel: 'noopener noreferrer' }, ic('link'), r.lien) : null,
       fileList(r.pj))));
+}
+
+/* Jauge du temps passé (par crans : 5 min … 8 h) ; 0 = pas précisé. */
+function jauge(minutes) {
+  const idx = minutes ? Math.max(1, DUREES.findIndex((d) => d >= minutes) + 1 || DUREES.length) : 0;
+  const r = h('input.jauge', { type: 'range', min: 0, max: DUREES.length, step: 1, value: idx, 'aria-label': 'Temps passé' });
+  r.value = idx;
+  const out = h('b.jauge-v');
+  const set = () => { const i = Number(r.value); out.textContent = i ? (i === DUREES.length ? `${fmtDuree(DUREES[i - 1])} ou plus` : fmtDuree(DUREES[i - 1])) : 'Pas précisé'; r.style.setProperty('--p', (100 * i) / DUREES.length + '%'); };
+  r.addEventListener('input', set); set();
+  const el = h('div.field.jauge-f', h('span.lab', 'Temps passé sur ce travail ', out), r,
+    h('div.jauge-ticks', h('span', 'Pas précisé'), h('span', '8 h ou plus')),
+    h('small.muted', 'Sois honnête : une fois la tâche validée, le temps passé rapporte des points en plus (au maximum à partir de 4 h).'));
+  el.minutes = () => (Number(r.value) ? DUREES[Number(r.value) - 1] : 0);
+  el.reset = () => { r.value = 0; set(); };
+  return el;
 }
 
 /* Une fiche idée rendue : son titre, son état, et le lien vers la boîte à idées. */
@@ -145,7 +162,8 @@ function editRendu(tid, r) {
   drawTiles();
   const pick = picker({ label: 'Ajouter des fichiers' });
   const bar = progressBar(); bar.hidden = true;
-  modal({ title: 'Modifier mon rendu', wide: true, body: h('div.form', field('Texte', fTxt), h('div.field', h('span.lab', 'Fichiers'), tiles, pick.el), field('Lien', fLink), bar), actions: [
+  const fDur = jauge(r.duree || 0);
+  modal({ title: 'Modifier mon rendu', wide: true, body: h('div.form', field('Texte', fTxt), h('div.field', h('span.lab', 'Fichiers'), tiles, pick.el), field('Lien', fLink), fDur, bar), actions: [
     { label: 'Annuler', kind: 'ghost' },
     { label: 'Enregistrer', kind: 'primary', onClick: async () => {
       const texte = fTxt.value.trim(), lien = fLink.value.trim(), files = pick.files();
@@ -155,6 +173,7 @@ function editRendu(tid, r) {
       const pj = { ...keep, ...(files.length ? await uploadAll(files, { bar: bar.set }) : {}) };
       const nr = { par: r.par, type: 'envoi', t: r.t, modif: TS() };
       if (texte) nr.texte = texte; if (lien) nr.lien = lien; if (Object.keys(pj).length) nr.pj = pj;
+      if (fDur.minutes()) nr.duree = fDur.minutes();
       await put(`dev/rendus/${tid}/${r.id}`, nr);
       for (const fid of removed) await del('dev/pj/' + fid).catch(() => {});
       if (etatDe(t, S.uid) !== 'valide') await put(`dev/taches/${tid}/suivi/${S.uid}`, { etat: 'rendu', t: TS() });
@@ -172,6 +191,7 @@ function composer(t, tid, draft) {
   if (draft) { fTxt.value = draft.texte || ''; fLink.value = draft.lien || ''; }
   const pick = picker({ accept, label: att.includes('image') && !att.includes('fichier') ? 'Ajouter des images' : att.includes('son') && !att.includes('fichier') ? 'Ajouter des sons' : 'Ajouter des fichiers' });
   const bar = progressBar(); bar.hidden = true;
+  const fDur = jauge(draft?.duree || 0);
   const send = h('button.btn.primary', { type: 'button', onclick: async () => {
     const files = pick.files(), texte = fTxt.value.trim(), lien = fLink.value.trim();
     if (!files.length && !texte && !lien) { toast('Ajoute un fichier, un texte ou un lien.', 'bad'); return; }
@@ -181,18 +201,19 @@ function composer(t, tid, draft) {
       const pj = files.length ? await uploadAll(files, { bar: bar.set }) : null;
       const r = { par: S.uid, type: 'envoi', t: TS() };
       if (texte) r.texte = texte; if (lien) r.lien = lien; if (pj) r.pj = pj;
+      if (fDur.minutes()) r.duree = fDur.minutes();
       await put(`dev/rendus/${tid}/${newKey('dev/rendus/' + tid)}`, r);
       await put(`dev/taches/${tid}/suivi/${S.uid}`, { etat: 'rendu', t: TS() });
-      fTxt.value = ''; fLink.value = ''; pick.clear();
+      fTxt.value = ''; fLink.value = ''; pick.clear(); fDur.reset();
       toast('Travail envoyé à l’administrateur', 'good');
     } catch (e) { toast(frError(e), 'bad'); }
     finally { send.disabled = false; send.classList.remove('busy'); bar.hidden = true; }
   } }, ic('send'), 'Envoyer mon travail');
   const title = h('h2.card-t'), noteSlot = h('div');
   const box = h('section.card#composer', title, noteSlot,
-    field('Texte', fTxt), pick.el, att.includes('lien') || !att.length ? field('Lien', fLink) : null, bar,
+    field('Texte', fTxt), pick.el, att.includes('lien') || !att.length ? field('Lien', fLink) : null, fDur, bar,
     h('div.form-foot', can('idees') ? h('button.btn.ghost', { type: 'button', onclick: () => nouvelleIdee({ tache: tid }) }, ic('bulb'), 'Rendre une fiche idée') : null, send));
-  box.__draft = () => ({ texte: fTxt.value, lien: fLink.value });
+  box.__draft = () => ({ texte: fTxt.value, lien: fLink.value, duree: fDur.minutes() });
   box.__state = (st) => {
     title.textContent = st === 'a_revoir' ? 'Renvoyer une version corrigée' : 'Rendre mon travail';
     fill(noteSlot, st === 'a_faire' ? h('div.note', ic('info'), h('span', 'Tu commences ? Dis-le à l’administrateur : '), h('button.btn.sm.ghost', { onclick: () => put(`dev/taches/${tid}/suivi/${S.uid}`, { etat: 'en_cours', t: TS() }).catch((e) => toast(frError(e), 'bad')) }, 'Je m’y mets')) : null);

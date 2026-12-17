@@ -289,6 +289,9 @@
             "modif": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
+            "duree": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1440"
+            },
             "idee": {
               ".validate": "newData.isString() && newData.val().length <= 40 && root.child('dev/idees/' + newData.val() + '/par').val() === newData.parent().child('par').val()"
             },

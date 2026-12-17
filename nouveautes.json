@@ -1,5 +1,16 @@
 [
   {
+    "n": 3,
+    "date": "2026-12-17",
+    "titre": "Une jauge du temps passé sur chaque rendu",
+    "points": [
+      "Quand tu rends une tâche, une jauge permet d’indiquer le temps que tu y as passé, de 5 minutes à 8 heures ou plus.",
+      "Une fois la tâche validée, ce temps rapporte des points d’activité en plus : plus la tâche a été longue, plus le bonus est grand.",
+      "Tu peux corriger le temps indiqué en modifiant ton rendu (le crayon)."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 2,
     "date": "2026-12-17",
     "titre": "Commentaires sur les idées, fiches idées rendues dans les tâches",

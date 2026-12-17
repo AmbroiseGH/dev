@@ -6,6 +6,7 @@ export const BAREME = [
   ['prio', 15, 'Bonus si la tâche était prioritaire', 'Bonus prioritaire'],
   ['heure', 10, 'Bonus si le travail est rendu avant l’échéance', 'Bonus à l’heure'],
   ['rendu', 10, 'Travail rendu sur une tâche (3 envois comptés au plus par tâche)', 'Travaux rendus'],
+  ['temps', 1, 'Bonus temps passé, sur une tâche validée : jusqu’à +30 (autant qu’une tâche validée) pour 4 h de travail ou plus', 'Bonus temps passé'],
   ['retenue', 10, 'Idée ou bug retenu par l’administrateur', 'Idées retenues'],
   ['idee', 5, 'Idée proposée ou bug signalé', 'Idées et bugs'],
   ['com', 2, 'Commentaire sur une idée (10 par jour au plus)', 'Commentaires'],
@@ -14,6 +15,12 @@ export const BAREME = [
 ];
 export const PTS = Object.fromEntries(BAREME.map(([k, p]) => [k, p]));
 export const SEMAINE = 7 * 864e5;
+/* Temps passé sur un rendu (jauge du formulaire), en minutes. */
+export const DUREES = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480];
+export const TEMPS_MAX = 240; // à partir de 4 h, le bonus est au maximum
+export const fmtDuree = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`);
+/* Bonus d'une tâche validée selon le temps total déclaré sur ses envois : proportionnel, plafonné au montant de la validation. */
+export const bonusTemps = (minutes) => Math.round(PTS.valide * Math.min(1, Math.max(0, minutes) / TEMPS_MAX));
 const RETENUE = ['retenu', 'en_cours', 'fait'];
 const finJour = (s) => { const d = new Date(String(s) + 'T23:59:59'); return isNaN(d) ? 0 : d.getTime(); };
 const jour = (t) => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
@@ -39,6 +46,8 @@ export function calculer({ taches = {}, rendus = {}, idees = {}, chat = {}, owne
         faits.add(r.pour);
         add(r.pour, 'valide', r.t);
         if (T.priorite === 'haute') add(r.pour, 'prio', r.t);
+        const minutes = L.filter((x) => x.type === 'envoi' && x.par === r.pour && x.t <= r.t && typeof x.duree === 'number').reduce((a, x) => a + x.duree, 0);
+        const b = bonusTemps(minutes); if (b) add(r.pour, 'temps', r.t, b);
         const dernier = (envois[r.pour] || []).filter((x) => x <= r.t).pop();
         if (T.echeance && dernier && dernier <= finJour(T.echeance)) add(r.pour, 'heure', r.t);
       }
