@@ -1,11 +1,25 @@
 /* Chat de l'équipe : un seul salon, pour écrire simplement. */
 import { S, onState, prenom, nom, online, membresList } from '../state.js';
-import { put, del, newKey, TS, frError, R, query, limitToLast, onChildAdded, onChildRemoved } from '../fb.js';
+import { put, del, newKey, TS, frError, R, query, limitToLast, onChildAdded, onChildRemoved, onChildChanged } from '../fb.js';
 import { h, ic, linkify, toast, fmtTime, fmtLongDay, dayKey, confirmBox, fill } from '../ui.js';
 import { head, avatar } from './common.js';
 
+/* Réactions : une par personne et par message ; toucher la même la retire, une autre la remplace. */
+export const REACTIONS = [['up', '👍', 'Pouce en l’air'], ['down', '👎', 'Pouce vers le bas'], ['coeur', '❤️', 'Cœur'], ['rire', '😂', 'Mort de rire'], ['pleure', '😢', 'Triste'], ['feu', '🔥', 'Feu']];
+const EMO = Object.fromEntries(REACTIONS.map(([k, e]) => [k, e]));
+
 export function render(view) {
   const msgs = new Map();
+  let pickFor = '';
+  const react = (m, k) => { pickFor = ''; put(`dev/chat/${m.id}/reac/${S.uid}`, m.reac?.[S.uid] === k ? null : k).catch((e) => toast(frError(e), 'bad')); draw(); };
+  const reacts = (m) => {
+    const R0 = m.reac || {}, n = {};
+    for (const [u, k] of Object.entries(R0)) if (EMO[k]) (n[k] ||= []).push(u);
+    const chips = REACTIONS.filter(([k]) => n[k]).map(([k, e]) => h('button.creac' + (R0[S.uid] === k ? '.on' : ''), { type: 'button', title: n[k].map((u) => (u === S.uid ? 'moi' : prenom(u))).join(', '), 'aria-label': `${e} ${n[k].length}`, onclick: () => react(m, k) }, h('span', e), h('b', String(n[k].length))));
+    const add = h('button.cadd', { type: 'button', title: 'Réagir', 'aria-label': 'Réagir à ce message', 'aria-expanded': pickFor === m.id ? 'true' : 'false', onclick: () => { pickFor = pickFor === m.id ? '' : m.id; draw(); } }, ic('smile'));
+    const pick = pickFor === m.id ? h('div.cpick', { role: 'menu' }, REACTIONS.map(([k, e, l]) => h('button' + (R0[S.uid] === k ? '.on' : ''), { type: 'button', title: l, 'aria-label': l, role: 'menuitem', onclick: () => react(m, k) }, e))) : null;
+    return h('div.creacts', chips, add, pick);
+  };
   const list = h('div.chat-list', { role: 'log', 'aria-live': 'polite' });
   const txt = h('textarea', { rows: 1, maxlength: 2000, placeholder: 'Écris un message…', 'aria-label': 'Message' });
   const send = h('button.btn.primary.icon-only', { type: 'button', 'aria-label': 'Envoyer', onclick: () => post() }, ic('send'));
@@ -37,6 +51,7 @@ export function render(view) {
           !mine && !cont ? avatar(m.par, 'sm') : h('span.av-sp'),
           h('div.cbody', !cont ? h('div.cmeta', h('b', mine ? 'Moi' : nom(m.par)), h('small', fmtTime(t))) : null,
             h('div.cbub', { html: linkify(m.texte) }),
+            reacts(m),
             (mine || S.admin) ? h('button.cdel', { type: 'button', title: 'Supprimer', 'aria-label': 'Supprimer ce message', onclick: async () => { if (await confirmBox('Supprimer ce message ?', { ok: 'Supprimer', danger: true })) del('dev/chat/' + m.id).catch((e) => toast(frError(e), 'bad')); } }, ic('trash')) : null)));
         last = { par: m.par, t };
       }
@@ -49,6 +64,9 @@ export function render(view) {
   const q = query(R('dev/chat'), limitToLast(300));
   const offA = onChildAdded(q, (s) => { msgs.set(s.key, s.val()); draw(); }, (e) => { fill(list, h('div.empty', ic('lock'), h('b', 'Chat indisponible'), h('p', frError(e)))); });
   const offR = onChildRemoved(q, (s) => { msgs.delete(s.key); draw(); });
+  const offC = onChildChanged(q, (s) => { msgs.set(s.key, s.val()); draw(); });
+  const closePick = (e) => { if (pickFor && !e.target.closest('.creacts')) { pickFor = ''; draw(); } };
+  document.addEventListener('click', closePick);
   const drawOnline = () => {
     const on = membresList().filter((m) => online(m.id));
     fill(onlineBox, h('span.muted.small', on.length ? 'En ligne :' : 'Personne d’autre en ligne'), ...on.map((m) => h('span.chip.static', avatar(m.id, 'xs'), m.id === S.uid ? 'moi' : prenom(m.id))));
@@ -58,5 +76,5 @@ export function render(view) {
   document.addEventListener('visibilitychange', vis);
   drawOnline(); draw();
   if (matchMedia('(hover: hover)').matches) setTimeout(() => txt.focus(), 50);
-  return () => { offA(); offR(); stop(); document.removeEventListener('visibilitychange', vis); cancelAnimationFrame(raf); };
+  return () => { offA(); offR(); offC(); document.removeEventListener('click', closePick); stop(); document.removeEventListener('visibilitychange', vis); cancelAnimationFrame(raf); };
 }

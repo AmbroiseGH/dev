@@ -1,5 +1,16 @@
 [
   {
+    "n": 5,
+    "date": "2026-12-17",
+    "titre": "Des réactions dans le chat",
+    "points": [
+      "Sous chaque message du chat, le petit visage permet de réagir : 👍 👎 ❤️ 😂 😢 🔥.",
+      "Une réaction par personne et par message : touche la même pour la retirer, une autre pour la changer.",
+      "Passe ton doigt ou ta souris sur une réaction pour voir qui l’a mise."
+    ],
+    "lien": "#/chat"
+  },
+  {
     "n": 4,
     "date": "2026-12-17",
     "titre": "Le temps passé, à la minute près",

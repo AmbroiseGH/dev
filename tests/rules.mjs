@@ -142,6 +142,16 @@ await expect('fichier trop gros refusé', false, c.put('dev/pj/f3/m', { nom: 'b.
 await expect('D (non membre) n’envoie pas de fichier', false, d.put('dev/pj/f4/m', { nom: 'x', type: 'x', taille: 1, n: 1, par: D.uid, t: TS }));
 await expect('B supprime son fichier', true, b.del('dev/pj/f1'));
 
+/* réactions du chat */
+await expect('B écrit dans le chat', true, b.put('dev/chat/m9', { par: B.uid, texte: 'Salut', t: TS }));
+await expect('C réagit 🔥', true, c.put(`dev/chat/m9/reac/${C.uid}`, 'feu'));
+await expect('C change sa réaction', true, c.put(`dev/chat/m9/reac/${C.uid}`, 'coeur'));
+await expect('réaction inconnue refusée', false, c.put(`dev/chat/m9/reac/${C.uid}`, 'caca'));
+await expect('C ne réagit pas au nom de B', false, c.put(`dev/chat/m9/reac/${B.uid}`, 'up'));
+await expect('réaction sur un message inexistant refusée', false, c.put(`dev/chat/zz404/reac/${C.uid}`, 'up'));
+await expect('message créé avec des réactions refusé', false, b.put('dev/chat/m10', { par: B.uid, texte: 'X', t: TS, reac: { [C.uid]: 'up' } }));
+await expect('C retire sa réaction', true, c.del(`dev/chat/m9/reac/${C.uid}`));
+
 /* points d'activité */
 await expect('A range les points', true, a.put('dev/activite', { [B.uid]: { pts: 12, sem: 2, n: { idee: 1 } }, _t: TS }));
 await expect('A lit tous les rendus (pour les points)', true, a.get('dev/rendus'));

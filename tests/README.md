@@ -14,7 +14,7 @@ npx firebase emulators:start --only auth,database --project demo-ifmkgames
 # 2. l'appli
 python3 -m http.server 8090 --bind 127.0.0.1
 
-# 3. les règles : 142 vérifications d'accès (compte par compte)
+# 3. les règles : 150 vérifications d'accès (compte par compte)
 node tests/rules.mjs
 
 # 4. le parcours complet dans un navigateur : l'administrateur (ordinateur) et une collaboratrice (iPhone)

@@ -165,10 +165,14 @@ dev = {
   "chat": {
     ".read": PERM('chat'),
     "$mid": {
-      ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || (root.child('dev/membres/' + auth.uid + '/perm/chat').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid) || (!newData.exists() && data.child('par').val() === auth.uid))))",
+      ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || (root.child('dev/membres/' + auth.uid + '/perm/chat').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && !newData.child('reac').exists()) || (!newData.exists() && data.child('par').val() === auth.uid))))",
       ".validate": "newData.hasChildren(['par', 'texte', 't'])",
       "par": {".validate": "newData.isString() && newData.val().length <= 128"},
       "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"},
+      "reac": {"$uid": {
+        ".write": "auth != null && auth.uid === $uid && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/perm/chat').val() === true)",
+        ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu)$/)"
+      }},
       "t": {".validate": NOW},
       "$other": {".validate": False}
     }
