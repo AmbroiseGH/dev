@@ -1,5 +1,17 @@
 [
   {
+    "n": 2,
+    "date": "2026-12-17",
+    "titre": "Commentaires sur les idées, fiches idées rendues dans les tâches",
+    "points": [
+      "Chaque idée et chaque bug a maintenant ses commentaires : ouvre une idée pour réagir, poser une question ou proposer une variante.",
+      "En rendant une tâche, le bouton « Rendre une fiche idée » crée une fiche qui apparaît à la fois dans la boîte à idées et comme rendu de la tâche.",
+      "Depuis la boîte à idées aussi, tu peux choisir la tâche à laquelle ta fiche répond.",
+      "Après l’avoir envoyé, tu peux modifier ton rendu (texte, lien, fichiers) avec le crayon."
+    ],
+    "lien": "#/idees"
+  },
+  {
     "n": 1,
     "date": "2026-12-16",
     "titre": "Un bouton « ? » sur les idées",

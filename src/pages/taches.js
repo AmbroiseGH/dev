@@ -1,6 +1,7 @@
 /* Tâches : l'administrateur les crée et les confie ; chacun rend son travail (fichiers, texte, lien) ;
    l'administrateur valide ou demande des corrections. */
-import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList } from '../state.js';
+import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList, can } from '../state.js';
+import { nouvelleIdee } from './idees.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
 import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, seg, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
 import { head, back, card, avatar, who, jeuTag, jeuSelect } from './common.js';
@@ -118,11 +119,48 @@ function thread(rendus, tid) {
   return h('div.thread', R.map((r) => r.type === 'avis'
     ? h('div.msg.avis' + (r.ok ? '.ok' : '.ko'), h('div.msg-h', avatar(r.par, 'xs'), h('b', prenom(r.par)), h('span', r.ok ? ` a validé le travail de ${prenom(r.pour)}` : ` demande des corrections à ${prenom(r.pour)}`), h('small', ago(r.t))),
       r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null)
-    : h('div.msg.envoi' + (r.par === S.uid || S.admin ? '.del' : ''), h('div.msg-h', avatar(r.par, 'xs'), h('b', nom(r.par)), h('span', ' a rendu son travail'), h('small', ago(r.t)),
-      (r.par === S.uid || S.admin) ? h('button.icon-btn.sm', { title: 'Supprimer ce rendu', 'aria-label': 'Supprimer ce rendu', onclick: () => removeRendu(tid, r) }, ic('trash')) : null),
-      r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null,
+    : h('div.msg.envoi' + (r.par === S.uid || S.admin ? '.del' : ''), h('div.msg-h', avatar(r.par, 'xs'), h('b', nom(r.par)), h('span', r.idee ? ' a rendu une fiche idée' : ' a rendu son travail'), h('small', ago(r.t) + (r.modif ? ` · modifié ${ago(r.modif)}` : '')),
+      h('span.msg-acts', r.par === S.uid && !r.idee ? h('button.icon-btn.sm', { title: 'Modifier mon rendu', 'aria-label': 'Modifier mon rendu', onclick: () => editRendu(tid, r) }, ic('edit')) : null,
+        (r.par === S.uid || S.admin) ? h('button.icon-btn.sm', { title: 'Supprimer ce rendu', 'aria-label': 'Supprimer ce rendu', onclick: () => removeRendu(tid, r) }, ic('trash')) : null)),
+      r.idee ? ideeRendu(r) : r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null,
       r.lien ? h('a.msg-link', { href: r.lien, target: '_blank', rel: 'noopener noreferrer' }, ic('link'), r.lien) : null,
       fileList(r.pj))));
+}
+
+/* Une fiche idée rendue : son titre, son état, et le lien vers la boîte à idées. */
+function ideeRendu(r) {
+  const i = S.idees?.[r.idee];
+  if (!i && S.idees && can('idees')) return h('div.msg-b.muted', `Fiche « ${r.texte || 'idée'} » (supprimée de la boîte à idées)`);
+  return h('a.idea-chip', { href: '#/idees/' + r.idee }, ic(i?.type === 'bug' ? 'bug' : 'bulb'), h('span', h('b', i?.titre || r.texte || 'Fiche idée'), i?.texte ? h('small', i.texte.length > 140 ? i.texte.slice(0, 140) + '…' : i.texte) : null), ic('right'));
+}
+
+/* Modifier son propre rendu après l'avoir envoyé : texte, lien, fichiers (en retirer, en ajouter). */
+function editRendu(tid, r) {
+  const t = S.taches?.[tid] || {};
+  const fTxt = area({ value: r.texte || '', rows: 4, maxlength: 8000 });
+  const fLink = input({ type: 'url', value: r.lien || '', placeholder: 'https://… (facultatif)' });
+  const keep = { ...(r.pj || {}) }, removed = [];
+  const tiles = h('div');
+  const drawTiles = () => fill(tiles, Object.keys(keep).length ? h('div.ftiles', Object.entries(keep).map(([id, m]) => fileTile(id, m, { onRemove: () => { delete keep[id]; removed.push(id); drawTiles(); } }))) : null);
+  drawTiles();
+  const pick = picker({ label: 'Ajouter des fichiers' });
+  const bar = progressBar(); bar.hidden = true;
+  modal({ title: 'Modifier mon rendu', wide: true, body: h('div.form', field('Texte', fTxt), h('div.field', h('span.lab', 'Fichiers'), tiles, pick.el), field('Lien', fLink), bar), actions: [
+    { label: 'Annuler', kind: 'ghost' },
+    { label: 'Enregistrer', kind: 'primary', onClick: async () => {
+      const texte = fTxt.value.trim(), lien = fLink.value.trim(), files = pick.files();
+      if (lien && !/^https?:\/\//.test(lien)) throw new Error('Le lien doit commencer par https://');
+      if (!texte && !lien && !files.length && !Object.keys(keep).length) throw new Error('Ton rendu serait vide : supprime-le plutôt.');
+      bar.hidden = !files.length;
+      const pj = { ...keep, ...(files.length ? await uploadAll(files, { bar: bar.set }) : {}) };
+      const nr = { par: r.par, type: 'envoi', t: r.t, modif: TS() };
+      if (texte) nr.texte = texte; if (lien) nr.lien = lien; if (Object.keys(pj).length) nr.pj = pj;
+      await put(`dev/rendus/${tid}/${r.id}`, nr);
+      for (const fid of removed) await del('dev/pj/' + fid).catch(() => {});
+      if (etatDe(t, S.uid) !== 'valide') await put(`dev/taches/${tid}/suivi/${S.uid}`, { etat: 'rendu', t: TS() });
+      toast('Rendu modifié', 'good');
+    } }
+  ] });
 }
 
 /* Le formulaire de rendu (personne à qui la tâche est confiée). */
@@ -152,7 +190,8 @@ function composer(t, tid, draft) {
   } }, ic('send'), 'Envoyer mon travail');
   const title = h('h2.card-t'), noteSlot = h('div');
   const box = h('section.card#composer', title, noteSlot,
-    field('Texte', fTxt), pick.el, att.includes('lien') || !att.length ? field('Lien', fLink) : null, bar, h('div.form-foot', send));
+    field('Texte', fTxt), pick.el, att.includes('lien') || !att.length ? field('Lien', fLink) : null, bar,
+    h('div.form-foot', can('idees') ? h('button.btn.ghost', { type: 'button', onclick: () => nouvelleIdee({ tache: tid }) }, ic('bulb'), 'Rendre une fiche idée') : null, send));
   box.__draft = () => ({ texte: fTxt.value, lien: fLink.value });
   box.__state = (st) => {
     title.textContent = st === 'a_revoir' ? 'Renvoyer une version corrigée' : 'Rendre mon travail';

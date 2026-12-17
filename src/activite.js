@@ -8,6 +8,7 @@ export const BAREME = [
   ['rendu', 10, 'Travail rendu sur une tâche (3 envois comptés au plus par tâche)', 'Travaux rendus'],
   ['retenue', 10, 'Idée ou bug retenu par l’administrateur', 'Idées retenues'],
   ['idee', 5, 'Idée proposée ou bug signalé', 'Idées et bugs'],
+  ['com', 2, 'Commentaire sur une idée (10 par jour au plus)', 'Commentaires'],
   ['soutien', 1, 'Soutien (pouce) ou « ? » sur l’idée de quelqu’un d’autre', 'Soutiens et « ? »'],
   ['message', 1, 'Message dans le chat (20 par jour au plus)', 'Messages']
 ];
@@ -43,12 +44,20 @@ export function calculer({ taches = {}, rendus = {}, idees = {}, chat = {}, owne
       }
     }
   }
+  const coms = [];
   for (const i of Object.values(idees || {})) {
     if (!i) continue;
     add(i.par, 'idee', i.t);
     if (RETENUE.includes(i.statut)) add(i.par, 'retenue', i.t);
     for (const u of Object.keys(i.votes || {})) if (u !== i.par) add(u, 'soutien', 0);
     for (const u of Object.keys(i.flous || {})) if (u !== i.par) add(u, 'soutien', 0);
+    for (const c of Object.values(i.coms || {})) if (c?.par && c.t) coms.push(c);
+  }
+  const comJour = {};
+  for (const c of coms.sort((a, b) => a.t - b.t)) {
+    const k = c.par + '|' + jour(c.t);
+    comJour[k] = (comJour[k] || 0) + 1;
+    if (comJour[k] <= 10) add(c.par, 'com', c.t);
   }
   const parJour = {};
   for (const m of Object.values(chat || {}).sort((a, b) => (a?.t || 0) - (b?.t || 0))) {

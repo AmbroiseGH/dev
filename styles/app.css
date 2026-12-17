@@ -309,7 +309,7 @@ a.row:hover { background: var(--soft); border-radius: 10px; }
 .sub-t { font-size: 14px; margin: 18px 0 10px; color: var(--ink2); }
 .thread { display: flex; flex-direction: column; gap: 12px; }
 .msg { position: relative; border-radius: 14px; padding: 12px 14px; border: 1px solid var(--line); background: var(--panel); }
-.msg.del .msg-h { padding-right: 34px; }
+.msg.del .msg-h { padding-right: 70px; }
 .msg-h .icon-btn.sm { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
 .msg.envoi { background: var(--soft); border-color: transparent; }
 .msg.avis.ok { background: var(--good-soft); border-color: transparent; }
@@ -605,3 +605,27 @@ button.more { border: 0; background: none; padding: 0; cursor: pointer; color: v
 .act-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .act-t td { padding: 8px 4px; border-bottom: 1px solid var(--line); white-space: normal; overflow-wrap: anywhere; }
 .act-t td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Commentaires des idées, fiches idées rendues */
+.coms { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.coms .sub-t { display: flex; align-items: center; gap: 6px; margin: 0; }
+.coms .sub-t .ic { width: 17px; height: 17px; }
+.com-list { display: flex; flex-direction: column; gap: 10px; }
+.com { display: flex; gap: 8px; align-items: flex-start; }
+.com-b { flex: 1; min-width: 0; background: var(--soft); border-radius: 12px; padding: 8px 12px; }
+.com-h { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.com-h small { color: var(--ink2); }
+.com-h .icon-btn { margin-left: auto; opacity: .6; }
+.com-t { overflow-wrap: anywhere; white-space: pre-wrap; margin-top: 2px; }
+.com-new { display: flex; gap: 8px; align-items: flex-end; }
+.com-new textarea { flex: 1; }
+.idea-tache { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.idea-tache .ic, .idea-task .ic { width: 15px; height: 15px; }
+.idea-task { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--info); }
+.msg-acts { position: absolute; top: 6px; right: 6px; display: inline-flex; gap: 2px; }
+.msg-h .msg-acts .icon-btn.sm { position: static; }
+.idea-chip { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); }
+.idea-chip > .ic { width: 20px; height: 20px; color: var(--warn); flex: none; }
+.idea-chip > .ic:last-child { color: var(--ink2); width: 16px; height: 16px; margin-left: auto; }
+.idea-chip span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.idea-chip small { color: var(--ink2); overflow-wrap: anywhere; }

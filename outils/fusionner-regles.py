@@ -83,7 +83,7 @@ dev = {
       ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists())",
       ".write": ADMIN,
       "$rid": {
-        ".write": "auth != null && root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && ((!data.exists() && newData.child('par').val() === auth.uid && newData.child('type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))",
+        ".write": "auth != null && root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && ((!data.exists() && newData.child('par').val() === auth.uid && newData.child('type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid) || (data.exists() && newData.exists() && data.child('par').val() === auth.uid && newData.child('par').val() === auth.uid && data.child('type').val() === 'envoi' && newData.child('type').val() === 'envoi' && newData.child('t').val() === data.child('t').val() && newData.child('idee').val() === data.child('idee').val()))",
         ".validate": "newData.hasChildren(['par', 'type', 't'])",
         "par": {".validate": "newData.isString() && newData.val().length <= 128"},
         "type": {".validate": "newData.val() === 'envoi' || newData.val() === 'avis'"},
@@ -92,6 +92,8 @@ dev = {
         "lien": {".validate": "newData.isString() && newData.val().length <= 600 && newData.val().matches(/^https?:\\/\\//)"},
         "pour": {".validate": "newData.isString() && newData.val().length <= 128"},
         "ok": {".validate": "newData.isBoolean()"},
+        "modif": {".validate": NOW},
+        "idee": {".validate": "newData.isString() && newData.val().length <= 40 && root.child('dev/idees/' + newData.val() + '/par').val() === newData.parent().child('par').val()"},
         "pj": {"$fid": {
           ".validate": "newData.hasChildren(['nom', 'type', 'taille'])",
           "nom": {".validate": "newData.isString() && newData.val().length <= 200"},
@@ -126,7 +128,7 @@ dev = {
   "idees": {
     ".read": PERM('idees'),
     "$iid": {
-      ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || (root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && newData.child('statut').val() === 'nouveau' && !newData.child('rep').exists() && !newData.child('votes').exists() && !newData.child('flous').exists()) || (!newData.exists() && data.child('par').val() === auth.uid && data.child('statut').val() === 'nouveau'))))",
+      ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || (root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && newData.child('statut').val() === 'nouveau' && !newData.child('rep').exists() && !newData.child('votes').exists() && !newData.child('flous').exists() && !newData.child('coms').exists()) || (!newData.exists() && data.child('par').val() === auth.uid && data.child('statut').val() === 'nouveau'))))",
       ".validate": "newData.hasChildren(['type', 'titre', 'par', 't', 'statut'])",
       "type": {".validate": "newData.val() === 'idee' || newData.val() === 'bug'"},
       "titre": {".write": "auth != null && data.parent().child('par').val() === auth.uid && data.parent().child('statut').val() === 'nouveau' && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true", ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 160"},
@@ -138,6 +140,15 @@ dev = {
       "t": {".validate": NOW},
       "statut": {".validate": "newData.val() === 'nouveau' || newData.val() === 'retenu' || newData.val() === 'en_cours' || newData.val() === 'fait' || newData.val() === 'refuse'"},
       "rep": {".validate": "newData.isString() && newData.val().length <= 4000"},
+      "tache": {".validate": "newData.isString() && newData.val().length <= 40 && root.child('dev/taches/' + newData.val()).exists()"},
+      "coms": {"$cid": {
+        ".write": "auth != null && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid) || (!newData.exists() && data.child('par').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['par', 'texte', 't'])",
+        "par": {".validate": "newData.isString() && newData.val().length <= 128"},
+        "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"},
+        "t": {".validate": NOW},
+        "$other": {".validate": False}
+      }},
       "pj": {"$fid": {
         ".validate": "newData.hasChildren(['nom', 'type', 'taille'])",
         "nom": {".validate": "newData.isString() && newData.val().length <= 200"},

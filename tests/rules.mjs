@@ -112,7 +112,12 @@ await expect('B rend son travail', true, b.put('dev/rendus/t1/r1', { par: B.uid,
 await expect('lien non web refusé', false, b.put('dev/rendus/t1/r9', { par: B.uid, type: 'envoi', t: TS, lien: 'javascript:alert(1)' }));
 await expect('B ne rend pas au nom de C', false, b.put('dev/rendus/t1/r2', { par: C.uid, type: 'envoi', t: TS }));
 await expect('B ne s’écrit pas d’avis', false, b.put('dev/rendus/t1/r3', { par: B.uid, type: 'avis', ok: true, t: TS }));
-await expect('B ne modifie pas un rendu envoyé', false, b.put('dev/rendus/t1/r1/texte', 'Changé'));
+await expect('B modifie son rendu', true, b.patch('dev/rendus/t1/r1', { texte: 'Changé', modif: TS }));
+await expect('B ne change pas la date d’envoi', false, b.put('dev/rendus/t1/r1/t', 1000));
+await expect('B ne transforme pas son rendu en avis', false, b.put('dev/rendus/t1/r1/type', 'avis'));
+await expect('B répond par une fiche idée (idée liée à la tâche)', true, b.put('dev/idees/fi1', { type: 'idee', titre: 'Fiche', par: B.uid, t: TS, statut: 'nouveau', tache: 't1' }));
+await expect('idée liée à une tâche inexistante refusée', false, b.put('dev/idees/fi2', { type: 'idee', titre: 'Fiche', par: B.uid, t: TS, statut: 'nouveau', tache: 'zzz' }));
+await expect('la fiche apparaît comme rendu', true, b.put('dev/rendus/t1/ri', { par: B.uid, type: 'envoi', t: TS, idee: 'fi1', texte: 'Fiche' }));
 await expect('B ne rend pas sur la tâche de C', false, b.put('dev/rendus/t2/r4', { par: B.uid, type: 'envoi', t: TS }));
 await expect('A écrit un avis', true, a.put('dev/rendus/t1/r5', { par: A.uid, type: 'avis', pour: B.uid, ok: false, texte: 'Plus grand', t: TS }));
 await expect('B lit les rendus de sa tâche', true, b.get('dev/rendus/t1'));
@@ -156,6 +161,11 @@ await expect('C ne met pas de « ? » au nom de B', false, c.put(`dev/idees/i1/f
 await expect('C ne remet pas les « ? » à zéro', false, c.del('dev/idees/i1/flous'));
 await expect('B précise son texte et remet les « ? » à zéro', true, b.patch('dev/idees/i1', { texte: 'Plus clair', flous: null }));
 await expect('B ne met pas de « ? » pour C', false, b.put('dev/idees/i1/flous', { [C.uid]: true }));
+await expect('C commente l’idée', true, c.put('dev/idees/i1/coms/k1', { par: C.uid, texte: 'Et en été ?', t: TS }));
+await expect('C ne commente pas au nom de B', false, c.put('dev/idees/i1/coms/k2', { par: B.uid, texte: 'X', t: TS }));
+await expect('B ne supprime pas le commentaire de C', false, b.del('dev/idees/i1/coms/k1'));
+await expect('commentaire vide refusé', false, c.put('dev/idees/i1/coms/k3', { par: C.uid, texte: '', t: TS }));
+await expect('C supprime son commentaire', true, c.del('dev/idees/i1/coms/k1'));
 await expect('idée créée avec des « ? » refusée', false, b.put('dev/idees/i4', { type: 'idee', titre: 'X', par: B.uid, t: TS, statut: 'nouveau', flous: { [C.uid]: true } }));
 await expect('C ne change pas l’état', false, c.put('dev/idees/i1/statut', 'fait'));
 await expect('A change l’état et répond', true, a.patch('dev/idees/i1', { statut: 'retenu', rep: 'Bonne idée' }));

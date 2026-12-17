@@ -9,7 +9,7 @@ const d = {
     t1: { r1: { par: 'M', type: 'envoi', t: vieux }, r2: { par: 'A', type: 'avis', pour: 'M', ok: false, t: vieux + 1 }, r3: { par: 'M', type: 'envoi', t: vieux + 2 }, r4: { par: 'A', type: 'avis', pour: 'M', ok: true, t: vieux + 3 } },
     t2: Object.fromEntries([1, 2, 3, 4, 5].map((i) => ['e' + i, { par: 'L', type: 'envoi', t: now - J + i }]))
   },
-  idees: { i1: { par: 'M', t: vieux, statut: 'retenu', votes: { L: true, M: true, A: true }, flous: { L: true } }, i2: { par: 'L', t: now - J, statut: 'nouveau' } },
+  idees: { i1: { coms: Object.fromEntries(Array.from({ length: 12 }, (_, k) => ['k' + k, { par: 'L', texte: 'x', t: now - J + k }])), par: 'M', t: vieux, statut: 'retenu', votes: { L: true, M: true, A: true }, flous: { L: true } }, i2: { par: 'L', t: now - J, statut: 'nouveau' } },
   chat: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['c' + i, { par: 'M', t: now - 2 * J + i }]).concat([['x', { par: 'A', t: now }]]))
 };
 const A = calculer(d, now);
@@ -21,6 +21,7 @@ ok(M.n.message === 20, 'messages : 20 par jour au plus');
 ok(M.pts === 2 * PTS.rendu + PTS.valide + PTS.prio + PTS.heure + PTS.idee + PTS.retenue + 20 * PTS.message, 'total de Marvin');
 ok(M.sem === 20 * PTS.message, 'cette semaine : seulement les messages récents');
 ok(A.L.n.rendu === 3 && A.L.n.soutien === 2 && A.L.n.idee === 1, 'Léa : 3 envois comptés au plus, pouce + « ? »');
-ok(A.L.sem === 3 * PTS.rendu + PTS.idee, 'Léa cette semaine');
+ok(A.L.n.com === 10, 'commentaires : 10 par jour au plus');
+ok(A.L.sem === 3 * PTS.rendu + PTS.idee + 10 * PTS.com, 'Léa cette semaine');
 ok(Object.keys(calculer({}, now)).length === 0, 'base vide');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);
