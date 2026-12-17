@@ -15,8 +15,6 @@ export const BAREME = [
 ];
 export const PTS = Object.fromEntries(BAREME.map(([k, p]) => [k, p]));
 export const SEMAINE = 7 * 864e5;
-/* Temps passé sur un rendu (jauge du formulaire), en minutes. */
-export const DUREES = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480];
 export const TEMPS_MAX = 240; // à partir de 4 h, le bonus est au maximum
 export const fmtDuree = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`);
 /* Bonus d'une tâche validée selon le temps total déclaré sur ses envois : proportionnel, plafonné au montant de la validation. */

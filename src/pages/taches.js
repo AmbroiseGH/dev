@@ -2,7 +2,7 @@
    l'administrateur valide ou demande des corrections. */
 import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList, can } from '../state.js';
 import { nouvelleIdee } from './idees.js';
-import { DUREES, fmtDuree } from '../activite.js';
+import { fmtDuree } from '../activite.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
 import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, seg, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
 import { head, back, card, avatar, who, jeuTag, jeuSelect } from './common.js';
@@ -128,19 +128,32 @@ function thread(rendus, tid) {
       fileList(r.pj))));
 }
 
-/* Jauge du temps passé (par crans : 5 min … 8 h) ; 0 = pas précisé. */
-function jauge(minutes) {
-  const idx = minutes ? Math.max(1, DUREES.findIndex((d) => d >= minutes) + 1 || DUREES.length) : 0;
-  const r = h('input.jauge', { type: 'range', min: 0, max: DUREES.length, step: 1, value: idx, 'aria-label': 'Temps passé' });
-  r.value = idx;
+/* Temps passé : une jauge par crans de 5 minutes (jusqu'à 8 h) et deux cases heures / minutes à remplir à la main
+   (jusqu'à 24 h, à la minute près). Les deux restent accordées ; 0 = pas précisé. */
+const JMAX = 480;
+function jauge(minutes = 0) {
+  let m = Math.max(0, Math.min(1440, Math.round(minutes) || 0));
+  const r = h('input.jauge', { type: 'range', min: 0, max: JMAX, step: 5, 'aria-label': 'Temps passé' });
+  const fH = h('input.jauge-n', { type: 'number', min: 0, max: 24, step: 1, inputmode: 'numeric', 'aria-label': 'Heures', placeholder: '0' });
+  const fM = h('input.jauge-n', { type: 'number', min: 0, max: 59, step: 1, inputmode: 'numeric', 'aria-label': 'Minutes', placeholder: '0' });
   const out = h('b.jauge-v');
-  const set = () => { const i = Number(r.value); out.textContent = i ? (i === DUREES.length ? `${fmtDuree(DUREES[i - 1])} ou plus` : fmtDuree(DUREES[i - 1])) : 'Pas précisé'; r.style.setProperty('--p', (100 * i) / DUREES.length + '%'); };
-  r.addEventListener('input', set); set();
+  const show = (from) => {
+    out.textContent = m ? fmtDuree(m) : 'Pas précisé';
+    if (from !== 'range') r.value = Math.min(JMAX, m);
+    r.style.setProperty('--p', (100 * Math.min(JMAX, m)) / JMAX + '%');
+    if (from !== 'num') { fH.value = m ? String(Math.floor(m / 60)) : ''; fM.value = m ? String(m % 60) : ''; }
+  };
+  r.addEventListener('input', () => { m = Number(r.value); show('range'); });
+  const fromNum = () => { const hh = Math.max(0, Math.floor(Number(fH.value) || 0)), mm = Math.max(0, Math.floor(Number(fM.value) || 0)); m = Math.min(1440, hh * 60 + mm); show('num'); };
+  fH.addEventListener('input', fromNum); fM.addEventListener('input', fromNum);
+  const tidy = () => show(); fH.addEventListener('change', tidy); fM.addEventListener('change', tidy);
+  show();
   const el = h('div.field.jauge-f', h('span.lab', 'Temps passé sur ce travail ', out), r,
-    h('div.jauge-ticks', h('span', 'Pas précisé'), h('span', '8 h ou plus')),
+    h('div.jauge-ticks', h('span', '0'), h('span', '2 h'), h('span', '4 h'), h('span', '6 h'), h('span', '8 h')),
+    h('div.jauge-man', h('span', 'Ou à la main :'), fH, h('span', 'h'), fM, h('span', 'min')),
     h('small.muted', 'Sois honnête : une fois la tâche validée, le temps passé rapporte des points en plus (au maximum à partir de 4 h).'));
-  el.minutes = () => (Number(r.value) ? DUREES[Number(r.value) - 1] : 0);
-  el.reset = () => { r.value = 0; set(); };
+  el.minutes = () => m;
+  el.reset = () => { m = 0; show(); };
   return el;
 }
 

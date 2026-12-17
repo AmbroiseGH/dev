@@ -1,5 +1,15 @@
 [
   {
+    "n": 4,
+    "date": "2026-12-17",
+    "titre": "Le temps passé, à la minute près",
+    "points": [
+      "La jauge du temps passé avance maintenant de 5 minutes en 5 minutes, jusqu’à 8 h.",
+      "Tu peux aussi écrire le temps à la main, en heures et minutes (par exemple 3 h 25), jusqu’à 24 h."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 3,
     "date": "2026-12-17",
     "titre": "Une jauge du temps passé sur chaque rendu",

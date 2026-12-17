@@ -639,6 +639,8 @@ button.more { border: 0; background: none; padding: 0; cursor: pointer; color: v
 .jauge::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--brand); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 .jauge::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--brand); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 .jauge-ticks { display: flex; justify-content: space-between; color: var(--ink2); font-size: 12px; margin-top: -2px; }
+.jauge-man { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; color: var(--ink2); }
+.jauge-man input.jauge-n { width: 72px; min-height: 38px; text-align: center; }
 .jauge-f small { display: block; margin-top: 4px; }
 .pill.duree { display: inline-flex; align-items: center; gap: 4px; }
 .pill.duree .ic { width: 13px; height: 13px; }
