@@ -16,17 +16,13 @@ function activite() {
     h('div.mini-tiles', h('div.mt.hero', h('b', String(m.a.pts)), h('span', 'points')), h('div.mt', h('b', total ? Math.round((100 * m.a.pts) / total) + ' %' : '–'), h('span', 'de l’activité de l’équipe')), h('div.mt', h('b', '+' + m.a.sem), h('span', 'ces 7 derniers jours'))),
     h('table.act-t', h('tbody', BAREME.filter(([k]) => m.a.n?.[k]).map(([k, p, , l]) => h('tr', h('td', l), h('td.num', '× ' + m.a.n[k]), h('td.num', h('b', String(p * m.a.n[k]) + ' pts')))))),
     !m.a.pts ? h('p.muted', 'Pas encore de points.') : null) });
-  const bareme = () => modal({ title: 'Comment on gagne des points', body: h('div.act-detail', h('p', 'Chaque action utile dans Dev rapporte des points. Tout l’historique compte, depuis l’ouverture de l’appli.'),
-    h('table.act-t', h('tbody', BAREME.map(([, p, l]) => h('tr', h('td', l), h('td.num', h('b', '+' + p)))))),
-    h('p.muted.small', 'Le pourcentage est la part de chacun dans le total des points de l’équipe.')) });
   const rows = gens.map((m, i) => h('button.act-row', { type: 'button', onclick: () => detail(m) },
     h('span.act-rk', String(i + 1)), avatar(m.id, 'sm'),
     h('span.act-main', h('span.act-n', h('b', prenom(m.id)), h('span.act-pct', total ? Math.round((100 * m.a.pts) / total) + ' %' : '0 %')),
       h('span.act-bar', h('i', { style: { width: Math.round((100 * m.a.pts) / max) + '%', '--c': colorOf(m.id) } }))),
     h('span.act-pts', h('b', String(m.a.pts)), h('small', m.a.sem ? `+${m.a.sem} en 7 j` : 'pts'))));
   return card('Activité de l’équipe', gens.length ? h('div.act-list', rows) : h('p.muted', 'Personne dans l’équipe pour l’instant.'),
-    S.admin && S.activiteErreur ? h('div.note.warn', ic('info'), h('span', 'Les autres ne voient pas encore ces points : colle les nouvelles règles dans Firebase (regles-firebase.json).')) : null,
-    h('button.more', { type: 'button', onclick: bareme }, 'Comment on gagne des points', ic('right')));
+    S.admin && S.activiteErreur ? h('div.note.warn', ic('info'), h('span', 'Les autres ne voient pas encore ces points : colle les nouvelles règles dans Firebase (regles-firebase.json).')) : null);
 }
 
 export function render(view) {
