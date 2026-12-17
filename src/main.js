@@ -5,6 +5,7 @@ import { S, emit, onState, can, groupeTache, etatDe } from './state.js';
 import { h, ic, $, $$, toast, clear, field, input, fill, modal } from './ui.js';
 import { icon, GOOGLE } from './icons.js';
 import { SEED_JEUX, SEED_MAJ } from './seed.js';
+import { calculer } from './activite.js';
 import { avatar, counter } from './pages/common.js';
 import * as accueil from './pages/accueil.js';
 import * as jeux from './pages/jeux.js';
@@ -184,7 +185,9 @@ function enterApp() {
   keep('dev/majs', 'majs');
   keep('dev/presence', 'presence');
   keep('dev/lu/' + S.uid, 'lu');
+  keep('dev/activite', 'activite');
   appStops.push(presence(S.uid));
+  if (S.admin) appStops.push(suiviActivite());
   syncCond();
   buildShell();
   route();
@@ -204,6 +207,29 @@ async function nouveautes() {
   modal({ title: 'Quoi de neuf dans Dev', body: h('div.news', neuves.map((x) => h('div.news-i', h('b', x.titre), h('ul', (x.points || []).map((p) => h('li', p)))))),
     actions: [{ label: 'Plus tard', kind: 'ghost' }, ...(neuves[0].lien ? [{ label: 'Voir', kind: 'primary', onClick: () => { location.hash = neuves[0].lien; } }] : [])] });
 }
+/* Points d'activité : seul l'administrateur peut lire tous les rendus et tout le chat ; son appli recalcule
+   les points dès qu'une action arrive et les range dans dev/activite, que toute l'équipe lit sur l'accueil. */
+function suiviActivite() {
+  let rendus = null, chatAll = null, timer = 0, dernier = '';
+  const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
+  const go = () => { clearTimeout(timer); timer = setTimeout(async () => {
+    if (!rendus || !chatAll) return;
+    const A = calculer({ taches: S.taches, rendus, idees: S.idees, chat: chatAll, owner: S.uid });
+    S.activiteLocale = A; emit('activite');
+    const j = stable(A);
+    const stocke = stable(Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t')));
+    if (j === dernier || j === stocke) return;
+    dernier = j;
+    try { await put('dev/activite', { ...A, _t: TS() }); S.activiteErreur = false; } catch { S.activiteErreur = true; dernier = ''; emit('activite'); }
+  }, 2500); };
+  const stops = [
+    watch('dev/rendus', (v) => { rendus = v || {}; go(); }),
+    watch('dev/chat', (v) => { chatAll = v || {}; go(); }),
+    onState((w) => { if (w.has('taches') || w.has('idees') || w.has('membres')) go(); })
+  ];
+  const heure = setInterval(go, 3600e3); // « cette semaine » glisse avec le temps
+  return () => { clearTimeout(timer); clearInterval(heure); stops.forEach((f) => f()); };
+}
 /* Écoutes qui dépendent des permissions (elles peuvent changer pendant que l'appli est ouverte). */
 function syncCond() {
   const want = { demandes: S.admin, chat: can('chat'), idees: can('idees') };
@@ -219,7 +245,7 @@ function leaveApp() {
   if (!inApp) return;
   inApp = false; leavePage(); stopList(appStops);
   for (const k of Object.keys(cond)) { cond[k](); delete cond[k]; }
-  Object.assign(S, { membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {} });
+  Object.assign(S, { membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, activiteLocale: null });
   document.body.classList.remove('in-app');
 }
 function leavePage() { if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } } cleanup = null; current = ''; }

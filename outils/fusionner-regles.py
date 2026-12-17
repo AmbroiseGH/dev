@@ -21,6 +21,7 @@ if 'ret' in R:
 dev = {
   "owner": {".read": "auth != null"},
   "config": {".read": MEMBER, ".write": ADMIN},
+  "activite": {".read": MEMBER, ".write": ADMIN},
   "demandes": {
     ".read": ADMIN,
     "$uid": {
@@ -77,6 +78,7 @@ dev = {
     }
   },
   "rendus": {
+    ".read": ADMIN,
     "$tid": {
       ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists())",
       ".write": ADMIN,

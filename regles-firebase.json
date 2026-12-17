@@ -155,6 +155,10 @@
         ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid).exists())",
         ".write": "auth != null && root.child('dev/owner').val() === auth.uid"
       },
+      "activite": {
+        ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid).exists())",
+        ".write": "auth != null && root.child('dev/owner').val() === auth.uid"
+      },
       "demandes": {
         ".read": "auth != null && root.child('dev/owner').val() === auth.uid",
         "$uid": {
@@ -254,6 +258,7 @@
         }
       },
       "rendus": {
+        ".read": "auth != null && root.child('dev/owner').val() === auth.uid",
         "$tid": {
           ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists())",
           ".write": "auth != null && root.child('dev/owner').val() === auth.uid",

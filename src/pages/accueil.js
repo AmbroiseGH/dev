@@ -1,9 +1,33 @@
 /* Accueil : boutons pour jouer, mes tâches, joueurs en direct, prochaine mise à jour, derniers messages et idées. */
-import { S, onState, can, jeuxList, groupeTache, etatDe, ETATS, prenom, roleLabel, membresList } from '../state.js';
+import { S, onState, can, jeuxList, groupeTache, etatDe, ETATS, prenom, roleLabel, membresList, colorOf } from '../state.js';
 import { watch, query, orderByKey, startAt, val } from '../fb.js';
-import { h, ic, pill, ago, dueInfo, fmtLongDay, plural, linkify, fill } from '../ui.js';
+import { h, ic, pill, ago, dueInfo, fmtLongDay, plural, linkify, fill, modal } from '../ui.js';
 import { avatar, card, jeuTag, counter } from './common.js';
 import { aTraiter, limite } from './retours.js';
+import { BAREME } from '../activite.js';
+
+/* Activité de l'équipe : points de chacun (calculés par l'appli de l'administrateur, voir src/activite.js). */
+function activite() {
+  const A = (S.admin && S.activiteLocale) || Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t'));
+  const gens = membresList().filter((m) => m.role !== 'admin' && m.id !== S.owner)
+    .map((m) => ({ ...m, a: A[m.id] || { pts: 0, sem: 0, n: {} } })).sort((a, b) => b.a.pts - a.a.pts || b.a.sem - a.a.sem || String(a.nom).localeCompare(b.nom, 'fr'));
+  const total = gens.reduce((x, m) => x + m.a.pts, 0), max = Math.max(1, ...gens.map((m) => m.a.pts));
+  const detail = (m) => modal({ title: `Activité de ${prenom(m.id)}`, body: h('div.act-detail',
+    h('div.mini-tiles', h('div.mt.hero', h('b', String(m.a.pts)), h('span', 'points')), h('div.mt', h('b', total ? Math.round((100 * m.a.pts) / total) + ' %' : '–'), h('span', 'de l’activité de l’équipe')), h('div.mt', h('b', '+' + m.a.sem), h('span', 'ces 7 derniers jours'))),
+    h('table.act-t', h('tbody', BAREME.filter(([k]) => m.a.n?.[k]).map(([k, p, , l]) => h('tr', h('td', l), h('td.num', '× ' + m.a.n[k]), h('td.num', h('b', String(p * m.a.n[k]) + ' pts')))))),
+    !m.a.pts ? h('p.muted', 'Pas encore de points.') : null) });
+  const bareme = () => modal({ title: 'Comment on gagne des points', body: h('div.act-detail', h('p', 'Chaque action utile dans Dev rapporte des points. Tout l’historique compte, depuis l’ouverture de l’appli.'),
+    h('table.act-t', h('tbody', BAREME.map(([, p, l]) => h('tr', h('td', l), h('td.num', h('b', '+' + p)))))),
+    h('p.muted.small', 'Le pourcentage est la part de chacun dans le total des points de l’équipe.')) });
+  const rows = gens.map((m, i) => h('button.act-row', { type: 'button', onclick: () => detail(m) },
+    h('span.act-rk', String(i + 1)), avatar(m.id, 'sm'),
+    h('span.act-main', h('span.act-n', h('b', prenom(m.id)), h('span.act-pct', total ? Math.round((100 * m.a.pts) / total) + ' %' : '0 %')),
+      h('span.act-bar', h('i', { style: { width: Math.round((100 * m.a.pts) / max) + '%', '--c': colorOf(m.id) } }))),
+    h('span.act-pts', h('b', String(m.a.pts)), h('small', m.a.sem ? `+${m.a.sem} en 7 j` : 'pts'))));
+  return card('Activité de l’équipe', gens.length ? h('div.act-list', rows) : h('p.muted', 'Personne dans l’équipe pour l’instant.'),
+    S.admin && S.activiteErreur ? h('div.note.warn', ic('info'), h('span', 'Les autres ne voient pas encore ces points : colle les nouvelles règles dans Firebase (regles-firebase.json).')) : null,
+    h('button.more', { type: 'button', onclick: bareme }, 'Comment on gagne des points', ic('right')));
+}
 
 export function render(view) {
   const stops = [];
@@ -26,7 +50,7 @@ export function render(view) {
       return h('a.row', { href: '#/taches/' + t.id }, h('span.row-main', h('b', t.titre), h('span.row-sub', jeuTag(t.jeu), d ? h('span' + (d.late ? '.late' : ''), ic('clock'), d.late ? 'en retard' : d.label) : null)),
         S.admin ? h('span.avs', Object.keys(t.pour || {}).slice(0, 4).map((u) => avatar(u, 'xs'))) : pill(ETATS[e][0], ETATS[e][1]));
     };
-    const blocks = [];
+    const blocks = [activite()];
     if (S.admin) {
       if (retOpen.length) {
         const late = retOpen.filter((r) => limite(r.t || 0) < Date.now()).length;

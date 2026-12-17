@@ -1,0 +1,61 @@
+/* Points d'activité : calculés à partir de ce que l'appli garde déjà (rendus, validations, idées, soutiens, messages),
+   donc tout l'historique compte, depuis le début. Fonction pure : testée par tests/activite.mjs.
+   L'administrateur les calcule (lui seul peut lire tous les rendus) et les range dans dev/activite pour toute l'équipe. */
+export const BAREME = [
+  ['valide', 30, 'Tâche validée par l’administrateur', 'Tâches validées'],
+  ['prio', 15, 'Bonus si la tâche était prioritaire', 'Bonus prioritaire'],
+  ['heure', 10, 'Bonus si le travail est rendu avant l’échéance', 'Bonus à l’heure'],
+  ['rendu', 10, 'Travail rendu sur une tâche (3 envois comptés au plus par tâche)', 'Travaux rendus'],
+  ['retenue', 10, 'Idée ou bug retenu par l’administrateur', 'Idées retenues'],
+  ['idee', 5, 'Idée proposée ou bug signalé', 'Idées et bugs'],
+  ['soutien', 1, 'Soutien (pouce) ou « ? » sur l’idée de quelqu’un d’autre', 'Soutiens et « ? »'],
+  ['message', 1, 'Message dans le chat (20 par jour au plus)', 'Messages']
+];
+export const PTS = Object.fromEntries(BAREME.map(([k, p]) => [k, p]));
+export const SEMAINE = 7 * 864e5;
+const RETENUE = ['retenu', 'en_cours', 'fait'];
+const finJour = (s) => { const d = new Date(String(s) + 'T23:59:59'); return isNaN(d) ? 0 : d.getTime(); };
+const jour = (t) => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+
+export function calculer({ taches = {}, rendus = {}, idees = {}, chat = {}, owner = '' } = {}, now = Date.now()) {
+  const A = {};
+  const add = (uid, k, t, fois = 1) => {
+    if (!uid || uid === owner) return;
+    const a = (A[uid] ||= { pts: 0, sem: 0, n: {} });
+    const p = PTS[k] * fois;
+    a.pts += p; a.n[k] = (a.n[k] || 0) + fois;
+    if (t && now - t < SEMAINE) a.sem += p;
+  };
+  for (const [tid, R] of Object.entries(rendus || {})) {
+    const T = taches?.[tid] || {};
+    const L = Object.values(R || {}).filter((r) => r && r.t).sort((a, b) => a.t - b.t);
+    const envois = {}, faits = new Set();
+    for (const r of L) {
+      if (r.type === 'envoi') {
+        (envois[r.par] ||= []).push(r.t);
+        if (envois[r.par].length <= 3) add(r.par, 'rendu', r.t);
+      } else if (r.type === 'avis' && r.ok && r.pour && !faits.has(r.pour)) {
+        faits.add(r.pour);
+        add(r.pour, 'valide', r.t);
+        if (T.priorite === 'haute') add(r.pour, 'prio', r.t);
+        const dernier = (envois[r.pour] || []).filter((x) => x <= r.t).pop();
+        if (T.echeance && dernier && dernier <= finJour(T.echeance)) add(r.pour, 'heure', r.t);
+      }
+    }
+  }
+  for (const i of Object.values(idees || {})) {
+    if (!i) continue;
+    add(i.par, 'idee', i.t);
+    if (RETENUE.includes(i.statut)) add(i.par, 'retenue', i.t);
+    for (const u of Object.keys(i.votes || {})) if (u !== i.par) add(u, 'soutien', 0);
+    for (const u of Object.keys(i.flous || {})) if (u !== i.par) add(u, 'soutien', 0);
+  }
+  const parJour = {};
+  for (const m of Object.values(chat || {}).sort((a, b) => (a?.t || 0) - (b?.t || 0))) {
+    if (!m?.par || !m.t) continue;
+    const k = m.par + '|' + jour(m.t);
+    parJour[k] = (parJour[k] || 0) + 1;
+    if (parJour[k] <= 20) add(m.par, 'message', m.t);
+  }
+  return A;
+}

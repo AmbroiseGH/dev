@@ -1,7 +1,7 @@
 /* L'état partagé de l'appli : qui est connecté, l'équipe, les jeux, les tâches… tenus à jour en direct par main.js. */
 export const S = {
   user: null, uid: '', admin: false, me: null, owner: null,
-  membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}
+  membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, activiteLocale: null
 };
 
 const subs = new Set();

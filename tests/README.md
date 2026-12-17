@@ -14,7 +14,7 @@ npx firebase emulators:start --only auth,database --project demo-ifmkgames
 # 2. l'appli
 python3 -m http.server 8090 --bind 127.0.0.1
 
-# 3. les règles : 124 vérifications d'accès (compte par compte)
+# 3. les règles : 130 vérifications d'accès (compte par compte)
 node tests/rules.mjs
 
 # 4. le parcours complet dans un navigateur : l'administrateur (ordinateur) et une collaboratrice (iPhone)
@@ -33,3 +33,6 @@ http://127.0.0.1:8090/?emu : l’appli se branche sur les émulateurs. Pour deve
 python3 outils/fusionner-regles.py <formulaire/regles-firebase.json du dépôt clashofcabs> regles-firebase.json
 node tests/rules.mjs
 ```
+
+## Points d’activité
+`node tests/activite.mjs` : le calcul des points (barème, plafonds, « 7 derniers jours », pas de points pour l’administrateur).

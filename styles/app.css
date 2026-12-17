@@ -586,3 +586,22 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .news-i b { color: var(--brand-text); font-size: 16px; }
 .news-i ul { margin: 8px 0 0; padding-left: 20px; }
 .news-i li { margin: 4px 0; }
+
+/* Activité de l'équipe (accueil) */
+button.more { border: 0; background: none; padding: 0; cursor: pointer; color: var(--brand-text); font: inherit; font-weight: 600; font-size: 14px; }
+.act-list { display: flex; flex-direction: column; gap: 2px; }
+.act-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; padding: 8px 6px; border-radius: 10px; cursor: pointer; color: var(--ink); text-align: left; font: inherit; }
+.act-row:hover { background: var(--soft); }
+.act-rk { width: 18px; flex: none; text-align: center; color: var(--ink2); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+.act-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.act-n { display: flex; justify-content: space-between; gap: 8px; font-size: 14.5px; }
+.act-pct { color: var(--ink2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.act-bar { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.act-bar i { display: block; height: 100%; border-radius: 99px; background: var(--c, var(--brand)); min-width: 3px; transition: width .4s; }
+.act-pts { display: flex; flex-direction: column; align-items: flex-end; min-width: 58px; flex: none; }
+.act-pts b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.act-pts small { color: var(--good); font-size: 11.5px; white-space: nowrap; }
+.act-detail { display: flex; flex-direction: column; gap: 14px; }
+.act-t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.act-t td { padding: 8px 4px; border-bottom: 1px solid var(--line); white-space: normal; overflow-wrap: anywhere; }
+.act-t td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

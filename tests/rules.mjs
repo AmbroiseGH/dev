@@ -135,6 +135,14 @@ await expect('fichier trop gros refusé', false, c.put('dev/pj/f3/m', { nom: 'b.
 await expect('D (non membre) n’envoie pas de fichier', false, d.put('dev/pj/f4/m', { nom: 'x', type: 'x', taille: 1, n: 1, par: D.uid, t: TS }));
 await expect('B supprime son fichier', true, b.del('dev/pj/f1'));
 
+/* points d'activité */
+await expect('A range les points', true, a.put('dev/activite', { [B.uid]: { pts: 12, sem: 2, n: { idee: 1 } }, _t: TS }));
+await expect('A lit tous les rendus (pour les points)', true, a.get('dev/rendus'));
+await expect('B ne lit pas tous les rendus', false, b.get('dev/rendus'));
+await expect('B lit les points', true, b.get('dev/activite'));
+await expect('B ne se donne pas de points', false, b.put(`dev/activite/${B.uid}/pts`, 999));
+await expect('D (non membre) ne lit pas les points', false, d.get('dev/activite'));
+
 /* idées et bugs */
 await expect('B propose une idée', true, b.put('dev/idees/i1', { type: 'idee', titre: 'Neige', par: B.uid, t: TS, statut: 'nouveau' }));
 await expect('B ne s’attribue pas un état', false, b.put('dev/idees/i2', { type: 'idee', titre: 'X', par: B.uid, t: TS, statut: 'fait' }));
