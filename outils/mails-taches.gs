@@ -11,7 +11,9 @@
    Tu reçois une copie de chaque mail envoyé (copie cachée pour les tâches, un exemplaire « [Copie] » pour les mises à jour).
    « essai » t'envoie un exemple de chaque mail à toi seul ; « desinstaller » arrête tout.
    Mises à jour : à l'installation, la dernière nouveauté de nouveautes.json est annoncée une fois ;
-   ensuite chaque nouvelle entrée (numéro n plus grand) part dans les minutes qui suivent sa mise en ligne. */
+   ensuite chaque nouvelle entrée (numéro n plus grand) part dans les minutes qui suivent sa mise en ligne.
+   Abonnés sans compte dans l'appli : propriété ABONNES = « Prénom Nom <adresse>, Prénom Nom <adresse> » ;
+   ils reçoivent les mails de nouveautés (pas ceux des tâches). Les adresses restent dans ton script, jamais dans le dépôt. */
 
 var BASE = 'https://ifmkgames-default-rtdb.europe-west1.firebasedatabase.app';
 var APPLI = 'https://ambroisegh.github.io/dev/';
@@ -94,7 +96,7 @@ function annoncerMaj_(data) {
   var r = UrlFetchApp.fetch(APPLI + 'nouveautes.json?t=' + Date.now(), { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return;
   var vu = props.getProperty('MAJ_VU');
-  var plan = majAEnvoyer(JSON.parse(r.getContentText()), vu === null ? null : Number(vu), data);
+  var plan = majAEnvoyer(JSON.parse(r.getContentText()), vu === null ? null : Number(vu), data, abonnes_(props.getProperty('ABONNES')));
   if (!plan) return;
   props.setProperty('MAJ_VU', String(plan.n)); // noté avant l'envoi : jamais deux fois le même mail
   plan.mails.forEach(function (m) { MailApp.sendEmail({ to: m.email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Dev · nos jeux' }); });
@@ -104,8 +106,19 @@ function annoncerMaj_(data) {
     body: 'Envoyé à : ' + plan.mails.map(function (m) { return m.email; }).join(', ') + '\n\n' + plan.mails[0].texte });
 }
 
+/* Propriété ABONNES : personnes qui reçoivent les nouveautés sans être membres de l'appli,
+   séparées par des virgules, sous la forme « Prénom Nom <adresse> » ou simplement « adresse ». */
+function abonnes_(txt) {
+  return String(txt || '').split(/[,;\n]/).map(function (x) {
+    x = x.trim(); if (!x) return null;
+    var m = x.match(/^(.*)<\s*([^<>\s]+@[^<>\s]+)\s*>$/);
+    if (m) return { nom: m[1].trim(), email: m[2] };
+    return /^[^\s@]+@[^\s@]+$/.test(x) ? { nom: '', email: x } : null;
+  }).filter(Boolean);
+}
+
 /* Logique pure : quelles nouveautés annoncer (vu = dernier numéro déjà annoncé, null la première fois), et à qui. */
-function majAEnvoyer(liste, vu, d) {
+function majAEnvoyer(liste, vu, d, extra) {
   var L = (liste || []).filter(function (x) { return x && typeof x.n === 'number' && x.titre; }).sort(function (a, b) { return a.n - b.n; });
   if (!L.length) return null;
   var dernier = L[L.length - 1];
@@ -114,11 +127,21 @@ function majAEnvoyer(liste, vu, d) {
   neuves.reverse();
   var M = d.membres || {}, D = d.demandes || {};
   var sujet = neuves.length > 1 ? 'Dev · ' + neuves.length + ' nouveautés dans l’appli' : 'Dev · Nouveauté : ' + neuves[0].titre;
-  var mails = [];
+  var mails = [], dest = [], deja = {};
   Object.keys(M).forEach(function (uid) {
     var email = D[uid] && D[uid].email;
     if (uid === d.owner || !email) return;
-    var prenom = String((M[uid].nom || '').split(/\s+/)[0] || '');
+    deja[String(email).toLowerCase()] = true;
+    dest.push({ uid: uid, email: email, prenom: String((M[uid].nom || '').split(/\s+/)[0] || '') });
+  });
+  // abonnés en plus des membres (propriété ABONNES du script), sans doublon
+  (extra || []).forEach(function (a) {
+    if (!a || !a.email || deja[a.email.toLowerCase()]) return;
+    deja[a.email.toLowerCase()] = true;
+    dest.push({ uid: '', email: a.email, prenom: String((a.nom || '').split(/\s+/)[0] || '') });
+  });
+  dest.forEach(function (x) {
+    var uid = x.uid, email = x.email, prenom = x.prenom;
     var texte = 'Bonjour ' + prenom + ',\n\nL’appli Dev vient d’être mise à jour :\n\n' + neuves.map(function (x) {
       return x.titre + '\n' + (x.points || []).map(function (p) { return '- ' + p; }).join('\n') + '\n' + APPLI + (x.lien || '');
     }).join('\n\n') + '\n\nÀ bientôt dans Dev !';

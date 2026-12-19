@@ -31,4 +31,12 @@ ok(m && m.n === 2 && m.neuves.length === 1 && m.mails.length === 2, 'première f
 ok(m.mails[0].html.includes('Deux &lt;b&gt;') && m.mails[0].texte.includes('#/idees') && /Nouveauté : Deux/.test(m.mails[0].sujet), 'contenu du mail de mise à jour');
 ok(majAEnvoyer(L, 2, base({})) === null, 'déjà annoncée : rien');
 m = majAEnvoyer([...L, { n: 3, titre: 'Trois', points: [] }], 1, base({})); ok(m.n === 3 && m.neuves.length === 2 && /2 nouveautés/.test(m.mails[0].sujet) && m.neuves[0].n === 3, 'plusieurs nouveautés dans un seul mail, la plus récente en premier');
+/* abonnés hors appli (propriété ABONNES) */
+const { abonnes_ } = ctx;
+const ab = abonnes_('Mathis Bechon <mathis@exemple.fr>, autre@exemple.fr; pas une adresse');
+ok(ab.length === 2 && ab[0].nom === 'Mathis Bechon' && ab[0].email === 'mathis@exemple.fr' && ab[1].email === 'autre@exemple.fr', 'liste ABONNES lue');
+m = majAEnvoyer(L, null, base({}), ab);
+ok(m.mails.length === 4 && m.mails.some((x) => x.email === 'mathis@exemple.fr' && x.texte.startsWith('Bonjour Mathis,')), 'les abonnés reçoivent la nouveauté');
+const dejaMembre = m.mails.find((x) => x.uid)?.email;
+ok(majAEnvoyer(L, null, base({}), [{ nom: 'X', email: dejaMembre.toUpperCase() }]).mails.length === 2, 'un abonné déjà membre ne reçoit pas deux fois');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);
