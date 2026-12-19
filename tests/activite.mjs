@@ -1,29 +1,19 @@
-/* Teste le calcul des points d'activité (src/activite.js). */
-import { calculer, PTS, bonusTemps } from '../src/activite.js';
+/* Teste l'avancée de la semaine (src/activite.js). */
+import { calculerSemaines, lundi, semainePrec, fmtDuree } from '../src/activite.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗ ' + m); } };
-const now = Date.parse('2026-12-17T12:00:00'), J = 864e5, vieux = now - 30 * J;
-const d = {
-  owner: 'A',
-  taches: { t1: { priorite: 'haute', echeance: '2026-12-10' }, t2: {} },
-  rendus: {
-    t1: { r1: { par: 'M', type: 'envoi', t: vieux, duree: 90 }, r2: { par: 'A', type: 'avis', pour: 'M', ok: false, t: vieux + 1 }, r3: { par: 'M', type: 'envoi', t: vieux + 2, duree: 60 }, r4: { par: 'A', type: 'avis', pour: 'M', ok: true, t: vieux + 3 } },
-    t2: Object.fromEntries([1, 2, 3, 4, 5].map((i) => ['e' + i, { par: 'L', type: 'envoi', t: now - J + i }]))
-  },
-  idees: { i1: { coms: Object.fromEntries(Array.from({ length: 12 }, (_, k) => ['k' + k, { par: 'L', texte: 'x', t: now - J + k }])), par: 'M', t: vieux, statut: 'retenu', votes: { L: true, M: true, A: true }, flous: { L: true } }, i2: { par: 'L', t: now - J, statut: 'nouveau' } },
-  chat: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['c' + i, { par: 'M', t: now - 2 * J + i }]).concat([['x', { par: 'A', t: now }]]))
-};
-const A = calculer(d, now);
-ok(!A.A, 'l’administrateur n’a pas de points');
-const M = A.M;
-ok(M.n.rendu === 2 && M.n.valide === 1 && M.n.prio === 1 && M.n.heure === 1, 'Marvin : 2 rendus, 1 validation prioritaire et à l’heure');
-ok(M.n.idee === 1 && M.n.retenue === 1 && !M.n.soutien, 'Marvin : idée retenue, pas de point pour son propre pouce');
-ok(M.n.message === 20, 'messages : 20 par jour au plus');
-ok(M.n.temps === Math.round(PTS.valide * 150 / 240), 'bonus temps : 2 h 30 sur 4 h du montant de la validation');
-ok(M.pts === 2 * PTS.rendu + PTS.valide + PTS.prio + PTS.heure + PTS.idee + PTS.retenue + 20 * PTS.message + M.n.temps, 'total de Marvin');
-ok(bonusTemps(600) === PTS.valide && bonusTemps(0) === 0 && bonusTemps(5) >= 0, 'bonus temps plafonné à 100 % de la validation');
-ok(M.sem === 20 * PTS.message, 'cette semaine : seulement les messages récents');
-ok(A.L.n.rendu === 3 && A.L.n.soutien === 2 && A.L.n.idee === 1, 'Léa : 3 envois comptés au plus, pouce + « ? »');
-ok(A.L.n.com === 10, 'commentaires : 10 par jour au plus');
-ok(A.L.sem === 3 * PTS.rendu + PTS.idee + 10 * PTS.com, 'Léa cette semaine');
-ok(Object.keys(calculer({}, now)).length === 0, 'base vide');
+const now = new Date(2026, 11, 17, 12).getTime(), J = 864e5; // jeudi 17 décembre 2026
+ok(lundi(now) === '2026-12-14' && lundi(new Date(2026, 11, 14, 0, 5).getTime()) === '2026-12-14' && lundi(new Date(2026, 11, 13, 23).getTime()) === '2026-12-07', 'semaines du lundi au dimanche');
+ok(semainePrec('2026-12-14') === '2026-12-07' && semainePrec('2026-01-05') === '2025-12-29', 'semaine précédente');
+ok(fmtDuree(205) === '3 h 25' && fmtDuree(45) === '45 min' && fmtDuree(120) === '2 h', 'durées');
+const W = calculerSemaines({
+  rendus: { t1: { a: { par: 'M', type: 'envoi', t: now - J, duree: 90 }, b: { par: 'A', type: 'avis', pour: 'M', ok: true, t: now }, c: { par: 'L', type: 'envoi', t: now - 7 * J, duree: 30 }, d: { par: 'L', type: 'envoi', t: now - 70 * J } } },
+  idees: { i1: { par: 'L', t: now - 2 * J, coms: { k: { par: 'M', t: now } } } },
+  chat: { c1: { par: 'M', t: now }, c2: { par: 'M', t: now - 8 * J } },
+  majs: { m1: { sortie: true, sortieLe: now - J }, m2: { sortie: true }, m3: { sortieLe: now } }
+}, now);
+const s = W['2026-12-14'], p = W['2026-12-07'];
+ok(s.e.temps === 90 && s.e.rendus === 1 && s.e.valides === 1 && s.e.idees === 1 && s.e.coms === 1 && s.e.messages === 1 && s.e.majs === 1, 'totaux de la semaine');
+ok(s.p.M.temps === 90 && s.p.M.valides === 1 && s.p.M.coms === 1 && s.p.L.idees === 1, 'ce que chacun a fait');
+ok(p.e.temps === 30 && p.e.rendus === 1 && p.e.messages === 1 && p.p.L.rendus === 1, 'semaine précédente');
+ok(Object.keys(W).length === 2, 'seulement les 8 dernières semaines');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);

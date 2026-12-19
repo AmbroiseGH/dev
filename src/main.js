@@ -5,7 +5,7 @@ import { S, emit, onState, can, groupeTache, etatDe } from './state.js';
 import { h, ic, $, $$, toast, clear, field, input, fill, modal } from './ui.js';
 import { icon, GOOGLE } from './icons.js';
 import { SEED_JEUX, SEED_MAJ } from './seed.js';
-import { calculer } from './activite.js';
+import { calculerSemaines } from './activite.js';
 import { avatar, counter } from './pages/common.js';
 import * as accueil from './pages/accueil.js';
 import * as jeux from './pages/jeux.js';
@@ -207,14 +207,14 @@ async function nouveautes() {
   modal({ title: 'Quoi de neuf dans Dev', body: h('div.news', neuves.map((x) => h('div.news-i', h('b', x.titre), h('ul', (x.points || []).map((p) => h('li', p)))))),
     actions: [{ label: 'Plus tard', kind: 'ghost' }, ...(neuves[0].lien ? [{ label: 'Voir', kind: 'primary', onClick: () => { location.hash = neuves[0].lien; } }] : [])] });
 }
-/* Points d'activité : seul l'administrateur peut lire tous les rendus et tout le chat ; son appli recalcule
-   les points dès qu'une action arrive et les range dans dev/activite, que toute l'équipe lit sur l'accueil. */
+/* Avancée de la semaine : seul l'administrateur peut lire tous les rendus et tout le chat ; son appli recalcule
+   le bilan des 8 dernières semaines dès qu'une action arrive et le range dans dev/activite, que toute l'équipe lit sur l'accueil. */
 function suiviActivite() {
   let rendus = null, chatAll = null, timer = 0, dernier = '';
   const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
   const go = () => { clearTimeout(timer); timer = setTimeout(async () => {
     if (!rendus || !chatAll) return;
-    const A = calculer({ taches: S.taches, rendus, idees: S.idees, chat: chatAll, owner: S.uid });
+    const A = calculerSemaines({ rendus, idees: S.idees, chat: chatAll, majs: S.majs });
     S.activiteLocale = A; emit('activite');
     const j = stable(A);
     const stocke = stable(Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t')));
@@ -225,9 +225,9 @@ function suiviActivite() {
   const stops = [
     watch('dev/rendus', (v) => { rendus = v || {}; go(); }),
     watch('dev/chat', (v) => { chatAll = v || {}; go(); }),
-    onState((w) => { if (w.has('taches') || w.has('idees') || w.has('membres')) go(); })
+    onState((w) => { if (w.has('idees') || w.has('majs')) go(); })
   ];
-  const heure = setInterval(go, 3600e3); // « cette semaine » glisse avec le temps
+  const heure = setInterval(go, 3600e3); // la semaine change le lundi
   return () => { clearTimeout(timer); clearInterval(heure); stops.forEach((f) => f()); };
 }
 /* Écoutes qui dépendent des permissions (elles peuvent changer pendant que l'appli est ouverte). */

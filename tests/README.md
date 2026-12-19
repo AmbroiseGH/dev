@@ -34,5 +34,5 @@ python3 outils/fusionner-regles.py <formulaire/regles-firebase.json du dépôt c
 node tests/rules.mjs
 ```
 
-## Points d’activité
-`node tests/activite.mjs` : le calcul des points (barème, plafonds, « 7 derniers jours », pas de points pour l’administrateur).
+## Avancée de l’équipe
+`node tests/activite.mjs` : le bilan par semaine (lundi au dimanche, totaux de l’équipe et de chacun, 8 dernières semaines).

@@ -151,7 +151,7 @@ function jauge(minutes = 0) {
   const el = h('div.field.jauge-f', h('span.lab', 'Temps passé sur ce travail ', out), r,
     h('div.jauge-ticks', h('span', '0'), h('span', '2 h'), h('span', '4 h'), h('span', '6 h'), h('span', '8 h')),
     h('div.jauge-man', h('span', 'Ou à la main :'), fH, h('span', 'h'), fM, h('span', 'min')),
-    h('small.muted', 'Sois honnête : une fois la tâche validée, le temps passé rapporte des points en plus (au maximum à partir de 4 h).'));
+    h('small.muted', 'Ce temps compte dans l’avancée de la semaine de l’équipe.'));
   el.minutes = () => m;
   el.reset = () => { m = 0; show(); };
   return el;

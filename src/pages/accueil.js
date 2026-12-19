@@ -1,28 +1,45 @@
 /* Accueil : boutons pour jouer, mes tâches, joueurs en direct, prochaine mise à jour, derniers messages et idées. */
-import { S, onState, can, jeuxList, groupeTache, etatDe, ETATS, prenom, roleLabel, membresList, colorOf } from '../state.js';
+import { S, onState, can, jeuxList, groupeTache, etatDe, ETATS, prenom, roleLabel, membresList } from '../state.js';
+import { icon } from '../icons.js';
 import { watch, query, orderByKey, startAt, val } from '../fb.js';
 import { h, ic, pill, ago, dueInfo, fmtLongDay, plural, linkify, fill, modal } from '../ui.js';
 import { avatar, card, jeuTag, counter } from './common.js';
 import { aTraiter, limite } from './retours.js';
-import { BAREME } from '../activite.js';
+import { lundi, semainePrec, fmtDuree, NB_SEMAINES } from '../activite.js';
 
-/* Activité de l'équipe : points de chacun (calculés par l'appli de l'administrateur, voir src/activite.js). */
-function activite() {
-  const A = (S.admin && S.activiteLocale) || Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t'));
-  const gens = membresList().filter((m) => m.role !== 'admin' && m.id !== S.owner)
-    .map((m) => ({ ...m, a: A[m.id] || { pts: 0, sem: 0, n: {} } })).sort((a, b) => b.a.pts - a.a.pts || b.a.sem - a.a.sem || String(a.nom).localeCompare(b.nom, 'fr'));
-  const total = gens.reduce((x, m) => x + m.a.pts, 0), max = Math.max(1, ...gens.map((m) => m.a.pts));
-  const detail = (m) => modal({ title: `Activité de ${prenom(m.id)}`, body: h('div.act-detail',
-    h('div.mini-tiles', h('div.mt.hero', h('b', String(m.a.pts)), h('span', 'points')), h('div.mt', h('b', total ? Math.round((100 * m.a.pts) / total) + ' %' : '–'), h('span', 'de l’activité de l’équipe')), h('div.mt', h('b', '+' + m.a.sem), h('span', 'ces 7 derniers jours'))),
-    h('table.act-t', h('tbody', BAREME.filter(([k]) => m.a.n?.[k]).map(([k, p, , l]) => h('tr', h('td', l), h('td.num', k === 'temps' ? '' : '× ' + m.a.n[k]), h('td.num', h('b', String(p * m.a.n[k]) + ' pts')))))),
-    !m.a.pts ? h('p.muted', 'Pas encore de points.') : null) });
-  const rows = gens.map((m, i) => h('button.act-row', { type: 'button', onclick: () => detail(m) },
-    h('span.act-rk', String(i + 1)), avatar(m.id, 'sm'),
-    h('span.act-main', h('span.act-n', h('b', prenom(m.id)), h('span.act-pct', total ? Math.round((100 * m.a.pts) / total) + ' %' : '0 %')),
-      h('span.act-bar', h('i', { style: { width: Math.round((100 * m.a.pts) / max) + '%', '--c': colorOf(m.id) } }))),
-    h('span.act-pts', h('b', String(m.a.pts)), h('small', m.a.sem ? `+${m.a.sem} en 7 j` : 'pts'))));
-  return card('Activité de l’équipe', gens.length ? h('div.act-list', rows) : h('p.muted', 'Personne dans l’équipe pour l’instant.'),
-    S.admin && S.activiteErreur ? h('div.note.warn', ic('info'), h('span', 'Les autres ne voient pas encore ces points : colle les nouvelles règles dans Firebase (regles-firebase.json).')) : null);
+/* Avancée de la semaine (toute l'équipe), et ce que chacun a fait derrière un bouton. Pas de classement ni de points. */
+let semaine = '';
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const jourCourt = (cle, plus = 0) => { const [y, m, d] = cle.split('-').map(Number); const x = new Date(y, m - 1, d + plus); return `${x.getDate()} ${MOIS[x.getMonth()]}`; };
+const nomSemaine = (cle) => (cle === lundi(Date.now()) ? 'Cette semaine' : cle === semainePrec(lundi(Date.now())) ? 'La semaine dernière' : `Semaine du ${jourCourt(cle)}`);
+function avancee(redraw) {
+  const now = lundi(Date.now()), plusVieille = semainePrec(now, NB_SEMAINES - 1);
+  if (!semaine || semaine > now || semaine < plusVieille) semaine = now;
+  const A = (S.admin && S.activiteLocale) || S.activite || {};
+  const w = A[semaine] || { e: {}, p: {} }, e = w.e || {};
+  const n = (v) => String(v || 0);
+  const detail = () => {
+    const gens = membresList().map((m) => ({ ...m, x: w.p?.[m.id] })).sort((a, b) => (!!b.x - !!a.x) || String(a.nom).localeCompare(b.nom, 'fr'));
+    const morceaux = (x) => [x.temps ? `${fmtDuree(x.temps)} de travail` : '', x.rendus ? plural(x.rendus, 'travail rendu', 'travaux rendus') : '', x.valides ? plural(x.valides, 'travail validé', 'travaux validés') : '',
+      x.idees ? plural(x.idees, 'idée ou bug', 'idées ou bugs') : '', x.coms ? plural(x.coms, 'commentaire', 'commentaires') : '', x.messages ? plural(x.messages, 'message', 'messages') : ''].filter(Boolean);
+    modal({ title: `${nomSemaine(semaine)} : ce que chacun a fait`, body: h('div.wk-gens', gens.map((m) => {
+      const l = m.x ? morceaux(m.x) : [];
+      return h('div.wk-p' + (l.length ? '' : '.rien'), avatar(m.id, 'sm'), h('div', h('b', prenom(m.id)), l.length ? h('div.wk-chips', l.map((t) => h('span.wk-chip', t))) : h('small.muted', 'Rien cette semaine')));
+    })) });
+  };
+  const nav = (d) => { semaine = d < 0 ? semainePrec(semaine) : semainePrec(semaine, -1); redraw(); };
+  return h('section.card.wk',
+    h('div.wk-head', h('h2.card-t', 'Avancée de l’équipe'),
+      h('div.wk-nav', h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Semaine précédente', disabled: semaine <= plusVieille, onclick: () => nav(-1), html: icon('left') }),
+        h('span', { title: `du ${jourCourt(semaine)} au ${jourCourt(semaine, 6)}` }, nomSemaine(semaine)),
+        h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Semaine suivante', disabled: semaine >= now, onclick: () => nav(1), html: icon('right') }))),
+    h('div.wk-tiles',
+      h('div.wk-t', ic('clock'), h('b', e.temps ? fmtDuree(e.temps) : '0'), h('span', 'de travail')),
+      h('div.wk-t', ic('bulb'), h('b', n(e.idees)), h('span', (e.idees || 0) > 1 ? 'nouvelles idées' : 'nouvelle idée')),
+      h('div.wk-t', ic('tasks'), h('b', n(e.rendus)), h('span', (e.rendus || 0) > 1 ? 'travaux rendus' : 'travail rendu')),
+      h('div.wk-t', ic('flag'), h('b', n(e.majs)), h('span', (e.majs || 0) > 1 ? 'mises à jour sorties' : 'mise à jour sortie'))),
+    h('button.btn.ghost.wk-btn', { type: 'button', onclick: detail }, ic('users'), 'Ce que chacun a fait'),
+    S.admin && S.activiteErreur ? h('div.note.warn', ic('info'), h('span', 'Les autres ne voient pas encore ce bilan : colle les nouvelles règles dans Firebase (regles-firebase.json).')) : null);
 }
 
 export function render(view) {
@@ -46,7 +63,7 @@ export function render(view) {
       return h('a.row', { href: '#/taches/' + t.id }, h('span.row-main', h('b', t.titre), h('span.row-sub', jeuTag(t.jeu), d ? h('span' + (d.late ? '.late' : ''), ic('clock'), d.late ? 'en retard' : d.label) : null)),
         S.admin ? h('span.avs', Object.keys(t.pour || {}).slice(0, 4).map((u) => avatar(u, 'xs'))) : pill(ETATS[e][0], ETATS[e][1]));
     };
-    const blocks = [activite()];
+    const blocks = [avancee(draw)];
     if (S.admin) {
       if (retOpen.length) {
         const late = retOpen.filter((r) => limite(r.t || 0) < Date.now()).length;

@@ -76,7 +76,7 @@ function editMaj(id) {
   modal({ title: id ? 'Modifier la mise à jour' : 'Nouvelle mise à jour', body: h('div.form', field('Nom', fNom), h('div.form-2', field('Jeu', fJeu), field('Sortie prévue', fDate)), field('Description', fTxt, 'Mise en forme : - liste, **gras**, [texte](https://lien).')), actions: [
     ...(id ? [
       { label: 'Supprimer', kind: 'danger-ghost', icon: 'trash', onClick: async () => { if (!(await confirmBox(`Supprimer « ${m.nom} » et ses objectifs ?`, { ok: 'Supprimer', danger: true }))) return false; await del('dev/majs/' + id); toast('Mise à jour supprimée'); } },
-      { label: m.sortie ? 'Remettre en préparation' : 'Marquer comme sortie', kind: 'ghost', onClick: () => patch('dev/majs/' + id, { sortie: !m.sortie }) }] : []),
+      { label: m.sortie ? 'Remettre en préparation' : 'Marquer comme sortie', kind: 'ghost', onClick: () => patch('dev/majs/' + id, m.sortie ? { sortie: false, sortieLe: null } : { sortie: true, sortieLe: TS() }) }] : []),
     { label: 'Annuler', kind: 'ghost' },
     { label: 'Enregistrer', kind: 'primary', onClick: async () => {
       const nom = fNom.value.trim(); if (!nom) throw new Error('Donne un nom à la mise à jour.');

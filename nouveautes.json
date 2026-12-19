@@ -1,5 +1,16 @@
 [
   {
+    "n": 6,
+    "date": "2026-12-19",
+    "titre": "L’avancée de l’équipe, semaine par semaine",
+    "points": [
+      "Sur l’accueil, le classement laisse la place à l’avancée de l’équipe de la semaine : temps de travail, nouvelles idées, travaux rendus et mises à jour sorties.",
+      "Les flèches permettent de revoir les semaines précédentes.",
+      "Le bouton « Ce que chacun a fait » montre le travail de chacun dans la semaine, sans classement ni pourcentage."
+    ],
+    "lien": "#/accueil"
+  },
+  {
     "n": 5,
     "date": "2026-12-17",
     "titre": "Des réactions dans le chat",
