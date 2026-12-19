@@ -200,6 +200,39 @@ await expect('B supprime son message', true, b.del('dev/chat/m1'));
 await expect('A coupe le chat à C', true, a.put(`dev/membres/${C.uid}/perm/chat`, false));
 await expect('C ne lit plus le chat', false, c.get('dev/chat'));
 
+/* votes d'équipe */
+const V1 = { par: B.uid, titre: 'On ajoute un mode nuit ?', type: 'choix', options: { o1: 'Pour', o2: 'Contre', o3: 'Sans avis' }, t: TS };
+await expect('B lance un vote', true, b.put('dev/votes/v1', V1));
+await expect('C lit les votes', true, c.get('dev/votes'));
+await expect('un inconnu ne lit pas les votes', false, d.get('dev/votes'));
+await expect('un inconnu ne lance pas de vote', false, d.put('dev/votes/v9', { ...V1, par: D.uid }));
+await expect('C ne lance pas un vote au nom de B', false, c.put('dev/votes/v2', V1));
+await expect('vote à une seule réponse refusé', false, c.put('dev/votes/v2', { par: C.uid, titre: 'X', type: 'choix', options: { o1: 'Oui' }, t: TS }));
+await expect('vote créé déjà rempli refusé', false, c.put('dev/votes/v2', { ...V1, par: C.uid, voix: { [C.uid]: 'o1' } }));
+await expect('vote créé déjà clos refusé', false, c.put('dev/votes/v2', { ...V1, par: C.uid, clos: TS }));
+await expect('C lance un sondage ouvert', true, c.put('dev/votes/v3', { par: C.uid, titre: 'Quel nom pour la carte ?', texte: 'Proposez !', type: 'ouvert', idee: 'i1', t: TS }));
+await expect('C vote « Pour »', true, c.put(`dev/votes/v1/voix/${C.uid}`, 'o1'));
+await expect('C change d’avis', true, c.put(`dev/votes/v1/voix/${C.uid}`, 'o2'));
+await expect('réponse qui n’existe pas refusée', false, c.put(`dev/votes/v1/voix/${C.uid}`, 'o5'));
+await expect('C ne vote pas au nom de B', false, c.put(`dev/votes/v1/voix/${B.uid}`, 'o1'));
+await expect('pas de choix dans un sondage ouvert', false, b.put(`dev/votes/v3/voix/${B.uid}`, 'o1'));
+await expect('B répond au sondage', true, b.put(`dev/votes/v3/reponses/${B.uid}`, { texte: 'La jungle', t: TS }));
+await expect('réponse vide refusée', false, b.put(`dev/votes/v3/reponses/${B.uid}`, { texte: '', t: TS }));
+await expect('C n’écrit pas la réponse de B', false, c.put(`dev/votes/v3/reponses/${B.uid}`, { texte: 'Faux', t: TS }));
+await expect('C explique son vote', true, c.put(`dev/votes/v1/reponses/${C.uid}`, { texte: 'Trop de travail', t: TS }));
+await expect('C ne change pas la question de B', false, c.put('dev/votes/v1/titre', 'Autre'));
+await expect('C ne clôt pas le vote de B', false, c.put('dev/votes/v1/clos', TS));
+await expect('B clôt son vote', true, b.put('dev/votes/v1/clos', TS));
+await expect('plus de vote une fois clos', false, c.put(`dev/votes/v1/voix/${C.uid}`, 'o1'));
+await expect('plus de réponse une fois clos', false, c.put(`dev/votes/v1/reponses/${C.uid}`, { texte: 'Encore', t: TS }));
+await expect('B rouvre son vote', true, b.del('dev/votes/v1/clos'));
+await expect('C revote après réouverture', true, c.put(`dev/votes/v1/voix/${C.uid}`, 'o1'));
+await expect('C retire son vote', true, c.del(`dev/votes/v1/voix/${C.uid}`));
+await expect('C ne supprime pas le vote de B', false, c.del('dev/votes/v1'));
+await expect('A clôt le sondage de C', true, a.put('dev/votes/v3/clos', TS));
+await expect('C supprime son sondage', true, c.del('dev/votes/v3'));
+await expect('A supprime le vote de B', true, a.del('dev/votes/v1'));
+
 /* retrait */
 await expect('A retire B', true, a.del('dev/membres/' + B.uid));
 await expect('B retiré ne lit plus les jeux', false, b.get('dev/jeux'));

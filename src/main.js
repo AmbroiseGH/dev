@@ -16,6 +16,7 @@ import * as retours from './pages/retours.js';
 import * as idees from './pages/idees.js';
 import * as chat from './pages/chat.js';
 import * as equipe from './pages/equipe.js';
+import { votesEnAttente } from './pages/votes.js';
 import * as compte from './pages/compte.js';
 
 const PAGES = {
@@ -186,6 +187,7 @@ function enterApp() {
   keep('dev/presence', 'presence');
   keep('dev/lu/' + S.uid, 'lu');
   keep('dev/activite', 'activite');
+  keep('dev/votes', 'votes');
   appStops.push(presence(S.uid));
   if (S.admin) appStops.push(suiviActivite());
   syncCond();
@@ -245,7 +247,7 @@ function leaveApp() {
   if (!inApp) return;
   inApp = false; leavePage(); stopList(appStops);
   for (const k of Object.keys(cond)) { cond[k](); delete cond[k]; }
-  Object.assign(S, { membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, activiteLocale: null });
+  Object.assign(S, { membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, votes: {}, activiteLocale: null });
   document.body.classList.remove('in-app');
 }
 function leavePage() { if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } } cleanup = null; current = ''; }
@@ -267,7 +269,7 @@ function badges() {
   const unread = Object.values(S.chat || {}).filter((m) => m.t > luChat && m.par !== S.uid).length;
   const pending = S.admin ? Object.entries(S.demandes || {}).filter(([u, d]) => !d.refus && !S.membres[u]).length : 0;
   const newIdeas = S.admin ? Object.values(S.idees || {}).filter((i) => i.statut === 'nouveau' && i.t > (S.lu?.idees || 0)).length : 0;
-  return { taches: S.admin ? toCheck : mine, chat: unread, equipe: pending, idees: newIdeas };
+  return { taches: S.admin ? toCheck : mine, chat: unread, equipe: pending + votesEnAttente(), idees: newIdeas };
 }
 function drawNav() {
   if (!inApp) return;
@@ -289,7 +291,7 @@ function openMore(keys) {
   const close = () => { sheet.classList.add('out'); setTimeout(() => sheet.remove(), 180); };
   document.body.append(sheet);
 }
-onState((what) => { if (inApp && [...what].some((w) => ['taches', 'chat', 'lu', 'demandes', 'membres', 'me', 'idees', 'presence'].includes(w))) drawNav(); });
+onState((what) => { if (inApp && [...what].some((w) => ['taches', 'chat', 'lu', 'demandes', 'membres', 'me', 'idees', 'presence', 'votes'].includes(w))) drawNav(); });
 
 /* ---------- navigation par l'adresse (#/page/…) ---------- */
 function route() {

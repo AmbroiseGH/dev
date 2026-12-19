@@ -176,6 +176,38 @@ dev = {
       "t": {".validate": NOW},
       "$other": {".validate": False}
     }
+  },
+  # Votes d'équipe : tout membre lance un vote (choix) ou un sondage ouvert, vote une fois et écrit une réponse tant que c'est ouvert ;
+  # l'auteur (ou l'administrateur) le clôt, le rouvre ou le supprime.
+  "votes": {
+    ".read": MEMBER,
+    "$vid": {
+      ".write": f"{ADMIN} || (root.child('dev/membres/' + auth.uid).exists() && ((!data.exists() && newData.child('par').val() === auth.uid && !newData.child('voix').exists() && !newData.child('reponses').exists() && !newData.child('clos').exists()) || (!newData.exists() && data.child('par').val() === auth.uid)))",
+      ".validate": "newData.hasChildren(['par', 'titre', 'type', 't']) && (newData.child('type').val() === 'ouvert' || newData.child('options').hasChildren(['o1', 'o2']))",
+      "par": {".validate": "newData.isString() && newData.val().length <= 128"},
+      "titre": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 160"},
+      "texte": {".validate": "newData.isString() && newData.val().length <= 3000"},
+      "type": {".validate": "newData.isString() && newData.val().matches(/^(choix|ouvert)$/)"},
+      "idee": {".validate": "newData.isString() && newData.val().length <= 40"},
+      "options": {"$o": {".validate": "$o.matches(/^o[1-6]$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"}},
+      "t": {".validate": NOW},
+      "clos": {
+        ".write": "auth != null && data.parent().child('par').val() === auth.uid && root.child('dev/membres/' + auth.uid).exists()",
+        ".validate": NOW
+      },
+      "voix": {"$uid": {
+        ".write": f"auth != null && auth.uid === $uid && ({MEMBER}) && !root.child('dev/votes/' + $vid + '/clos').exists()",
+        ".validate": "newData.isString() && root.child('dev/votes/' + $vid + '/options/' + newData.val()).exists()"
+      }},
+      "reponses": {"$uid": {
+        ".write": f"auth != null && auth.uid === $uid && ({MEMBER}) && !root.child('dev/votes/' + $vid + '/clos').exists()",
+        ".validate": "newData.hasChildren(['texte', 't'])",
+        "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000"},
+        "t": {".validate": NOW},
+        "$other": {".validate": False}
+      }},
+      "$other": {".validate": False}
+    }
   }
 }
 R['dev'] = dev

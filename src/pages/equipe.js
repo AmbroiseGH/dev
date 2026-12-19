@@ -3,6 +3,7 @@ import { S, onState, PERMS, PRESETS, roleLabel, membresList, online, prenom } fr
 import { put, patch, del, TS, frError } from '../fb.js';
 import { h, ic, toast, confirmBox, empty, ago, copy, pill, fill } from '../ui.js';
 import { head, avatar, card } from './common.js';
+import { votesSection } from './votes.js';
 
 export function render(view) {
   const draw = () => {
@@ -11,8 +12,10 @@ export function render(view) {
     const pending = D.filter(([u, d]) => !d.refus && !S.membres[u]).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
     const refused = D.filter(([u, d]) => d.refus && !S.membres[u]);
     const link = location.origin + location.pathname;
+    const act = document.activeElement, focusVote = act?.tagName === 'TEXTAREA' ? act.closest('[data-vote]')?.dataset.vote : '';
     fill(view, 
-      head('Équipe', S.admin ? 'Valide les nouveaux comptes et choisis ce que chacun peut voir.' : 'Les personnes qui travaillent sur nos jeux.'),
+      head('Équipe', S.admin ? 'Valide les nouveaux comptes, choisis ce que chacun peut voir, et décidez ensemble par des votes.' : 'Les personnes qui travaillent sur nos jeux, et les votes pour décider ensemble.'),
+      votesSection(),
       S.admin ? card('Inviter quelqu’un', h('p', 'Envoie-lui l’adresse de l’appli. Il crée son compte (Google ou e-mail), puis sa demande apparaît ici : tu choisis alors ce qu’il peut voir.'),
         h('div.copyline', h('code', link), h('button.btn.ghost.sm', { onclick: () => copy(link) }, ic('copy'), 'Copier'))) : null,
       S.admin && pending.length ? card(`Demandes en attente (${pending.length})`, h('div.rows', pending.map(([u, d]) => h('div.row.req',
@@ -23,8 +26,10 @@ export function render(view) {
       h('div.members', team.map((m) => memberCard(m))),
       S.admin && refused.length ? card('Accès refusés ou retirés', h('div.rows', refused.map(([u, d]) => h('div.row', h('span.row-main', h('b', d.nom), h('span.row-sub', d.email || '')), h('button.btn.sm.ghost', { onclick: () => accept(u, d, 'invite') }, 'Réintégrer comme invité'))))) : null,
       !team.length ? empty('users', 'Personne', '') : null);
+    const ta = focusVote && view.querySelector(`[data-vote="${focusVote}"] textarea`);
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
   };
-  const stop = onState((w) => { if (w.has('membres') || w.has('demandes') || w.has('presence')) draw(); });
+  const stop = onState((w) => { if (['membres', 'demandes', 'presence', 'votes', 'idees'].some((k) => w.has(k))) draw(); });
   draw();
   return stop;
 }

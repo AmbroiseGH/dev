@@ -1,5 +1,17 @@
 [
   {
+    "n": 7,
+    "date": "2026-12-19",
+    "titre": "Les votes d’équipe",
+    "points": [
+      "Dans l’onglet Équipe, le bouton « Lancer un vote » permet à chacun de demander l’avis de toute l’équipe sur une modification ou une idée.",
+      "Deux formes : un vote (chacun choisit une réponse, par exemple Pour, Contre ou Sans avis) ou un sondage ouvert (chacun répond par écrit).",
+      "Tu peux changer d’avis tant que le vote est ouvert, et ajouter un mot pour expliquer ton choix. Celui qui l’a lancé le clôt quand vous êtes d’accord.",
+      "Depuis une fiche de la boîte à idées, « Soumettre au vote » lance un vote sur cette idée."
+    ],
+    "lien": "#/equipe"
+  },
+  {
     "n": 6,
     "date": "2026-12-19",
     "titre": "L’avancée de l’équipe, semaine par semaine",

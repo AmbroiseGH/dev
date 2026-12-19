@@ -5,6 +5,7 @@ import { put, patch, del, newKey, TS, frError } from '../fb.js';
 import { h, ic, linkify, modal, confirmBox, toast, field, input, area, select, seg, chips, empty, pill, ago, fill } from '../ui.js';
 import { head, avatar, who, jeuTag, jeuSelect } from './common.js';
 import { picker, uploadAll, fileList, progressBar } from '../files.js';
+import { nouveauVote } from './votes.js';
 
 const ST = {
   idee: { nouveau: ['Nouvelle', 'warn'], retenu: ['Retenue', 'info'], en_cours: ['En cours', 'info'], fait: ['Réalisée', 'good'], refuse: ['Pas retenue', 'plain'] },
@@ -92,6 +93,7 @@ function open(id) {
     toast('Supprimé'); if (location.hash.includes(id)) location.hash = '#/idees';
   } });
   if (i.par === S.uid && i.statut === 'nouveau') actions.push({ label: 'Modifier', kind: 'ghost', icon: 'edit', onClick: () => { setTimeout(() => edit(id, i.type), 180); } });
+  actions.push({ label: 'Soumettre au vote', kind: 'ghost', icon: 'vote', onClick: () => { setTimeout(() => nouveauVote({ idee: id }), 180); } });
   if (S.admin) actions.push({ label: 'Enregistrer', kind: 'primary', onClick: async () => { await patch('dev/idees/' + id, { statut: fSt.value, rep: fRep.value.trim() || null }); toast('Enregistré', 'good'); } });
   else actions.push({ label: 'Fermer', kind: 'ghost' });
   modal({ title: i.titre, wide: true, body: h('div.idea-open', parts), actions, onClose: () => { stopC(); if (location.hash !== '#/idees') history.replaceState(null, '', '#/idees'); } });

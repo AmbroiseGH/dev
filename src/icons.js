@@ -49,6 +49,7 @@ const P = {
   dots: '<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>',
   fire: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.3-5.4 3.8-7.3.3 1.6 1.1 2.7 2.2 3.3C11.3 7.6 12.6 5 15 3c-.2 2.6.9 4.4 2.2 6 1 1.3 1.8 2.9 1.8 4.9C19 18.2 16 21 12 21Z"/>',
   key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
+  vote: '<path d="M4 13.5h16V20H4Z"/><path d="M8 13.5V5.5h8v8"/><path d="m10 9.5 1.5 1.5 3-3"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>'
 };
 export const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || P.dots}</svg>`;

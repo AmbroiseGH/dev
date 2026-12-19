@@ -663,3 +663,46 @@ button.more { border: 0; background: none; padding: 0; cursor: pointer; color: v
 .cpick button:hover { transform: scale(1.18); background: var(--soft); }
 .cpick button.on { background: var(--brand-soft); }
 @media (hover: none) { .cadd { opacity: .55; } }
+
+/* ---------- votes d'équipe (onglet Équipe) ---------- */
+.votes { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.votes-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.votes-h .card-t { margin: 0; display: flex; align-items: center; gap: 8px; }
+.votes-h .card-t .ic { width: 20px; height: 20px; color: var(--brand-text); }
+.votes-vide { margin: 0; background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r); padding: 14px 16px; }
+.vote { display: flex; flex-direction: column; gap: 10px; }
+.vote.clos { box-shadow: none; }
+.vote-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vote-top .small { margin-left: auto; }
+.vote-t { font-size: 17px; }
+.vote .fb-txt { margin: 0; }
+.vote-opts { display: flex; flex-direction: column; gap: 8px; }
+.vote-opt { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--soft); cursor: pointer; text-align: left; font-weight: 600; isolation: isolate; transition: border-color .15s; }
+.vote-opt:not(:disabled):hover { border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); }
+.vote-opt:disabled { cursor: default; }
+.vote-bar { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: color-mix(in srgb, var(--brand) 16%, transparent); z-index: -1; transition: width .35s ease; }
+.vote-opt.on { border-color: var(--brand); }
+.vote-opt.on .vote-bar { background: color-mix(in srgb, var(--brand) 28%, transparent); }
+.vote-opt.top { border-color: var(--good); }
+.vote-opt.top .vote-bar { background: color-mix(in srgb, var(--good) 22%, transparent); }
+.vote-l { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.vote-l .ic { width: 17px; height: 17px; color: var(--brand-text); }
+.vote-who { display: flex; align-items: center; }
+.vote-who .av { margin-left: -5px; box-shadow: 0 0 0 2px var(--soft); }
+.vote-who small { margin-left: 4px; color: var(--ink2); }
+.vote-n { min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.vote-reps .com-h .pill { font-size: 11.5px; }
+.vote-mot { display: flex; gap: 8px; align-items: flex-end; }
+.vote-mot textarea { flex: 1; }
+.vote-attente { margin: 0; }
+.vote-acts { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.votes-finis > summary { cursor: pointer; font-weight: 600; color: var(--ink2); padding: 6px 2px; }
+.votes-finis[open] > summary { margin-bottom: 10px; }
+.votes-finis .vote + .vote { margin-top: 12px; }
+.vote-edit-opts { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.vote-edit-opt { display: flex; gap: 6px; align-items: center; width: 100%; }
+.vote-edit-opt input { flex: 1; }
+@media (max-width: 860px) {
+  .votes-h .btn { width: 100%; }
+  .vote-mot { flex-direction: column; align-items: stretch; }
+}
