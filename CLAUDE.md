@@ -2,6 +2,15 @@
 
 Appli web de l’équipe qui crée nos jeux (Clash of Cab’s, Beast Brawl!) : tâches confiées aux collaborateurs et leurs rendus, objectifs des mises à jour, statistiques des joueurs, retours du Formulaire Clash of Cab’s, idées et bugs, chat. Interface en français ; le propriétaire n’est pas développeur : expliquer simplement.
 
+## Travailler à plusieurs (Claude d'un collaborateur)
+Le dépôt AmbroiseGH/dev peut être modifié par les collaborateurs et leur Claude. **Seulement ce dépôt** : le jeu Clash of Cab’s (dépôts clashofcabs et clashofcabs-beta) n’est pas concerné et ne doit pas être modifié d’ici.
+- Ne jamais envoyer directement sur `main` (c’est ce que GitHub Pages publie) : créer une branche `prénom/sujet`, y faire le travail, puis ouvrir une pull request vers `main`. Le propriétaire (Ambroise) la relit et la fusionne ; la mise en ligne suit en une ou deux minutes.
+- Avant d’ouvrir la PR : lancer les tests (voir « Tests »), regarder les captures si l’apparence change, remplir le modèle de PR. Le workflow « Tests de Dev » (GitHub Actions) relance les tests des points, des mails et des règles sur chaque PR.
+- Règles de sécurité : ne jamais modifier `regles-firebase.json` à la main (voir plus bas). Si elles changent, le dire clairement dans la PR : seul le propriétaire peut les coller dans la console Firebase, et rien ne marchera avant.
+- Secrets : le secret de la base Firebase n’est jamais demandé, écrit dans le code, dans une PR ou dans un message. La configuration de `src/config.js` est publique par nature, la laisser telle quelle.
+- `outils/mails-taches.gs` tourne dans le Google Apps Script du propriétaire : s’il change, le signaler dans la PR (il doit le recopier).
+- Les données de la base (tâches, idées, chat, retours du formulaire, demandes sur les données) ne se modifient pas depuis le code ni par script : uniquement par l’appli.
+
 ## Architecture
 - **Aucune étape de construction.** Modules ES natifs (`index.html` → `src/main.js`), servis tels quels par GitHub Pages (dépôt AmbroiseGH/dev, branche `main`, racine) à https://ambroisegh.github.io/dev/. Pas de framework ni de bundler.
 - Firebase JS SDK 13.5.1 copié dans `vendor/firebase/` (app, auth, database ; seul l’import de `firebase-app.js` a été rendu relatif). www.gstatic.com n’est pas joignable depuis le cloud de Claude : ne pas le charger de là-bas.
@@ -34,4 +43,4 @@ Appli web de l’équipe qui crée nos jeux (Clash of Cab’s, Beast Brawl!) : t
 - Seul l’administrateur écrit le contenu ; un collaborateur écrit seulement son état sur les tâches qu’on lui confie (`en_cours`, `rendu`), ses rendus (et les modifier), ses fichiers, ses idées (tant qu’elles sont « nouvelles »), ses commentaires, ses votes et ses « ? » (`flous/<uid>` : pas tout compris ; l’auteur les remet à zéro en précisant son texte), ses messages, ses réactions dans le chat, sa présence, son nom et sa couleur.
 
 ## Tests
-Voir `tests/README.md` : émulateurs Firebase, `node tests/rules.mjs` (règles, doit finir par OK) et `node tests/e2e.cjs` (parcours complet administrateur + collaboratrice sur téléphone, captures). Les relancer après tout changement de logique ou de règles, et regarder les captures après un changement visuel.
+GitHub Actions (`.github/workflows/tests.yml`, « Tests de Dev ») lance `tests/activite.mjs`, `tests/mails.mjs` et `tests/rules.mjs` (émulateurs) sur chaque pull request et chaque envoi sur `main`. Voir `tests/README.md` : émulateurs Firebase, `node tests/rules.mjs` (règles, doit finir par OK) et `node tests/e2e.cjs` (parcours complet administrateur + collaboratrice sur téléphone, captures). Les relancer après tout changement de logique ou de règles, et regarder les captures après un changement visuel.
