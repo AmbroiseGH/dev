@@ -3,7 +3,7 @@
    (il peut changer d'avis tant que c'est ouvert) et peut ajouter un mot ; l'auteur ou l'administrateur clôt ou supprime. */
 import { S, can, prenom, membresList } from '../state.js';
 import { put, del, newKey, TS, frError } from '../fb.js';
-import { h, ic, linkify, modal, confirmBox, toast, field, input, area, select, seg, pill, ago, plural } from '../ui.js';
+import { h, ic, TEXTE, linkify, modal, confirmBox, toast, field, input, area, select, seg, pill, ago, plural } from '../ui.js';
 import { avatar, who, card } from './common.js';
 
 const brouillons = {}; // textes en cours de frappe, gardés quand la page se redessine
@@ -107,7 +107,7 @@ export function nouveauVote({ idee = '' } = {}) {
   let opts = ['Pour', 'Contre', 'Sans avis'];
   const drawOpts = () => {
     optBox.replaceChildren(...opts.map((o, i) => h('div.vote-edit-opt',
-      h('input', { type: 'text', value: o, maxlength: 80, 'aria-label': `Réponse ${i + 1}`, oninput: (e) => { opts[i] = e.target.value; } }),
+      h('input', { type: 'text', ...TEXTE, value: o, maxlength: 80, 'aria-label': `Réponse ${i + 1}`, oninput: (e) => { opts[i] = e.target.value; } }),
       opts.length > 2 ? h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Retirer cette réponse', onclick: () => { opts.splice(i, 1); drawOpts(); } }, ic('x')) : null)),
     opts.length < 6 ? h('button.btn.sm.ghost', { type: 'button', onclick: () => { opts.push(''); drawOpts(); optBox.querySelectorAll('input')[opts.length - 1]?.focus(); } }, ic('plus'), 'Ajouter une réponse') : null);
   };

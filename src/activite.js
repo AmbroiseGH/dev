@@ -1,5 +1,5 @@
 /* Avancée de l'équipe, semaine par semaine (idée de Marvin : pas de classement ni de pourcentages).
-   Tirée de ce que l'appli garde déjà (rendus et leur temps passé, validations, idées, commentaires, messages,
+   Tirée de ce que l'appli garde déjà (rendus et leur temps passé, temps de préparation des tâches, validations, idées, commentaires, messages,
    mises à jour sorties), donc tout l'historique compte. Fonction pure, testée par tests/activite.mjs.
    L'administrateur la calcule (lui seul peut lire tous les rendus et tout le chat) et la range dans dev/activite. */
 export const NB_SEMAINES = 8;
@@ -14,7 +14,7 @@ export function lundi(t) {
 export const semainePrec = (cle, n = 1) => { const [y, m, d] = cle.split('-').map(Number); return lundi(new Date(y, m - 1, d - 7 * n, 12).getTime()); };
 const vide = () => ({ temps: 0, rendus: 0, valides: 0, idees: 0, coms: 0, messages: 0 });
 
-export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {} } = {}, now = Date.now(), n = NB_SEMAINES) {
+export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}, taches = {} } = {}, now = Date.now(), n = NB_SEMAINES) {
   const garde = new Set(Array.from({ length: n }, (_, i) => semainePrec(lundi(now), i)));
   const W = {};
   const sem = (t) => { const k = lundi(t); if (!garde.has(k)) return null; return (W[k] ||= { e: { ...vide(), majs: 0 }, p: {} }); };
@@ -28,6 +28,8 @@ export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}
     if (r.type === 'envoi') { add(r.t, r.par, 'rendus'); if (typeof r.duree === 'number' && r.duree > 0) add(r.t, r.par, 'temps', r.duree); }
     else if (r.type === 'avis' && r.ok && r.pour) add(r.t, r.pour, 'valides');
   }
+  /* temps passé à préparer une tâche : compté pour son auteur, la semaine où il l'a créée */
+  for (const t of Object.values(taches || {})) if (t?.par && typeof t.dureeCreation === 'number' && t.dureeCreation > 0) add(t.t, t.par, 'temps', t.dureeCreation);
   for (const i of Object.values(idees || {})) {
     if (!i) continue;
     add(i.t, i.par, 'idees');

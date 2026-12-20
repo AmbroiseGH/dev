@@ -223,7 +223,7 @@ function suiviActivite() {
   const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
   const go = () => { clearTimeout(timer); timer = setTimeout(async () => {
     if (!rendus || !chatAll) return;
-    const A = calculerSemaines({ rendus, idees: S.idees, chat: chatAll, majs: S.majs });
+    const A = calculerSemaines({ rendus, idees: S.idees, chat: chatAll, majs: S.majs, taches: S.taches });
     S.activiteLocale = A; emit('activite');
     const j = stable(A);
     const stocke = stable(Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t')));
@@ -234,7 +234,7 @@ function suiviActivite() {
   const stops = [
     watch('dev/rendus', (v) => { rendus = v || {}; go(); }),
     watch('dev/chat', (v) => { chatAll = v || {}; go(); }),
-    onState((w) => { if (w.has('idees') || w.has('majs')) go(); })
+    onState((w) => { if (w.has('idees') || w.has('majs') || w.has('taches')) go(); })
   ];
   const heure = setInterval(go, 3600e3); // la semaine change le lundi
   return () => { clearTimeout(timer); clearInterval(heure); stops.forEach((f) => f()); };
