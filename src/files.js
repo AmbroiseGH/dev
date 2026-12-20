@@ -33,13 +33,15 @@ async function shrink(file, max = 1800, q = 0.86) {
 
 /* Envoie un fichier ; renvoie sa fiche courte { id, nom, type, taille }. */
 export async function upload(file, { compress = false, onProgress } = {}) {
-  let blob = file, type = file.type || 'application/octet-stream', nom = (file.name || 'fichier').slice(0, 120);
+  let blob = file, nom = (file.name || 'fichier').slice(0, 120);
+  let type = file.type || (/\.pdf$/i.test(nom) ? 'application/pdf' : 'application/octet-stream');
   if (compress && canEncode(type) && type !== 'image/gif') {
     try { const b = await shrink(file); if (b && b.size < file.size) { blob = b; type = 'image/jpeg'; nom = nom.replace(/\.[a-z0-9]+$/i, '') + '.jpg'; } } catch { /* on garde l'original */ }
   }
   if (blob.size > MAX) throw new Error(`« ${nom} » dépasse 20 Mo : envoie une version plus légère (ou un lien).`);
   let mini = '';
   if (canEncode(type)) { try { mini = await thumb(blob); } catch { mini = ''; } }
+  else if (estPdf(type)) { try { mini = await (await import('./pdf.js')).miniPdf(blob); } catch { mini = ''; } } // miniature de la 1re page
   const b64 = await toB64(blob);
   const n = Math.max(1, Math.ceil(b64.length / CHUNK));
   const id = newKey('dev/pj');
@@ -98,17 +100,30 @@ export async function download(id, nom) {
   } catch (e) { toast(e.message, 'bad'); }
 }
 
+export const estPdf = (type = '') => type === 'application/pdf';
 export const kindOf = (type = '') => (type.startsWith('image/') ? 'image' : type.startsWith('audio/') ? 'music' : type.startsWith('video/') ? 'video' : /^text\//.test(type) ? 'text' : 'file');
 
-/* Aperçu : image, son, vidéo, texte ; le reste se télécharge. */
+/* Aperçu : image, son, vidéo, texte, PDF (PDF.js, chargé à ce moment-là) ; le reste se télécharge. */
 export async function preview(id, meta = {}) {
   const body = h('div.preview', h('div.loading', h('span.spin')));
-  let url = '';
-  const close = modal({ title: meta.nom || 'Fichier', wide: true, body, onClose: () => url && URL.revokeObjectURL(url),
+  let url = '', fin = null, ferme = false;
+  const close = modal({ title: meta.nom || 'Fichier', wide: true, body, onClose: () => { ferme = true; if (url) URL.revokeObjectURL(url); fin?.(); },
     actions: [{ label: 'Télécharger', icon: 'download', kind: 'ghost', onClick: () => { download(id, meta.nom); return false; } }] });
   try {
     const { m, blob } = await blobOf(id);
     const k = kindOf(m.type);
+    if (estPdf(m.type)) {
+      const P = await import('./pdf.js');
+      try {
+        const v = await P.vuePdf(blob);
+        if (ferme) { v.destroy(); return close; }
+        fin = v.destroy;
+        fill(body, v.el, h('p.meta', `${size(m.taille)} · PDF`));
+        body.closest('.modal')?.classList.add('pdf'); // fenêtre haute, barre de pages en haut
+        v.start();
+      } catch (e) { fill(body, P.pdfErreur(e), h('p.meta', `${size(m.taille)} · PDF`)); }
+      return close;
+    }
     url = URL.createObjectURL(blob);
     let el;
     if (k === 'image') el = h('img', { src: url, alt: m.nom });
@@ -126,11 +141,29 @@ export function fileTile(id, meta, { onRemove } = {}) {
   const k = kindOf(meta.type);
   const vis = h('span.ft-vis', ic(k === 'music' ? 'music' : k === 'video' ? 'video' : k === 'image' ? 'image' : k === 'text' ? 'text' : 'file'));
   if (k === 'image') miniOf(id).then((src) => { if (src && typeof src === 'string' && src.startsWith('data:image/')) fill(vis, h('img', { src, alt: '' })); });
+  if (estPdf(meta.type)) { vis.classList.add('pdf'); vis.append(h('i.ft-badge', 'PDF')); miniPdfTuile(id, meta, vis); }
   const tile = h('div.ftile', { title: meta.nom },
     h('button.ft-open', { type: 'button', onclick: () => preview(id, meta) }, vis, h('span.ft-txt', h('b', meta.nom || 'fichier'), h('small', size(meta.taille || 0)))),
     h('button.icon-btn.ft-dl', { type: 'button', title: 'Télécharger', 'aria-label': 'Télécharger', onclick: () => download(id, meta.nom) }, ic('download')),
     onRemove ? h('button.icon-btn.ft-rm', { type: 'button', title: 'Retirer', 'aria-label': 'Retirer', onclick: onRemove }, ic('x')) : null);
   return tile;
+}
+/* Miniature d'un PDF : celle gardée à l'envoi ; pour un PDF envoyé avant (sans miniature) et pas trop lourd,
+   elle est dessinée quand la vignette apparaît à l'écran (le fichier est alors téléchargé une fois). */
+const MINI_PDF_MAX = 3 * 1024 * 1024, minisPdf = new Map();
+let ioMini = null;
+function miniPdfTuile(id, meta, vis) {
+  const montrer = (src) => { if (src && typeof src === 'string' && src.startsWith('data:image/')) fill(vis, h('img', { src, alt: '' }), h('i.ft-badge', 'PDF')); };
+  miniOf(id).then((src) => {
+    if (src) return montrer(src);
+    if (!(meta.taille <= MINI_PDF_MAX) || !('IntersectionObserver' in window)) return;
+    ioMini ||= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { ioMini.unobserve(e.target); e.target.__mini?.(); } }), { rootMargin: '200px' });
+    vis.__mini = () => {
+      if (!minisPdf.has(id)) { const p = blobOf(id).then(({ blob }) => import('./pdf.js').then((P) => P.miniPdf(blob))).catch(() => ''); minisPdf.set(id, p); }
+      minisPdf.get(id).then(montrer);
+    };
+    ioMini.observe(vis);
+  });
 }
 export const fileList = (pj, opts) => {
   const e = Object.entries(pj || {});

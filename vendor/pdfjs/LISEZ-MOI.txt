@@ -1,0 +1,7 @@
+PDF.js 6.5.438 (Mozilla, licence Apache 2.0 : voir LICENSE), version « legacy » compatible avec les anciens navigateurs (vieux iPhone).
+Copié tel quel depuis le paquet npm pdfjs-dist@6.5.438 (legacy/build/pdf.min.mjs et pdf.worker.min.mjs),
+avec les polices standard (standard_fonts/, licences Foxit et Liberation) et les décodeurs d'images
+des PDF scannés (wasm/ : OpenJPEG, JBIG2, QCMS, avec leurs licences). Aucun fichier n'est chargé depuis un site extérieur.
+Utilisé par src/pdf.js, chargé seulement quand un PDF s'affiche (aperçu ou miniature).
+Non copiés : les polices asiatiques (cmaps/) et le bac à sable JavaScript des formulaires (quickjs).
+Pour changer de version : npm pack pdfjs-dist@<version>, recopier les mêmes fichiers, puis node tests/e2e.cjs.

@@ -20,6 +20,7 @@ const watchErrors = (p, who) => {
   p.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource.*404/.test(m.text()) && !/apis\.google\.com/.test(m.location()?.url || '')) errors.push(`${who} console: ${m.text()}`); });
 };
 const noModal = (p) => p.waitForSelector('.modal-wrap', { state: 'detached', timeout: 15000 });
+const PDFS = ['consignes-1-page.pdf', 'livret-35-pages.pdf', 'protege.pdf', 'abime.pdf']; // tests/pdf
 const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
 
 (async () => {
@@ -95,7 +96,7 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await A.locator('.modal').getByRole('button', { name: 'Image' }).click();
     await A.getByLabel('Échéance').fill('2026-12-22');
     await A.locator('.modal').getByRole('button', { name: 'Prioritaire' }).click();
-    await A.locator('.modal input[type=file]').setInputFiles(path.join(FILES, 'notes.txt'));
+    await A.locator('.modal input[type=file]').setInputFiles([path.join(FILES, 'notes.txt'), ...PDFS.map((f) => path.join(__dirname, 'pdf', f))]);
     if (await A.locator('.modal input[type=range]').count()) throw new Error('le curseur du temps est encore là');
     const corr = await A.$eval('.modal textarea', (t) => [t.spellcheck, t.lang, t.getAttribute('autocapitalize')].join());
     if (corr !== 'true,fr,sentences') throw new Error('correcteur d’orthographe absent des consignes : ' + corr);
@@ -114,11 +115,63 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await A.locator('.creee .duree').getByText('1 h 45').waitFor();
     await shot(A, '07c-tache-temps-preparation');
 
+    log('admin : aperçu des PDF');
+    const tuile = (p, nom) => p.locator(`.ftile[title="${nom}"]`);
+    for (const f of ['consignes-1-page.pdf', 'livret-35-pages.pdf']) await tuile(A, f).locator('.ft-vis.pdf img').waitFor({ timeout: 20000 });
+    /* un PDF envoyé avant ce changement n'a pas de miniature : elle est dessinée quand la vignette s'affiche */
+    const tid = A.url().split('#/taches/')[1];
+    const pjT = await (await fetch(`${DB}/dev/taches/${tid}/pj.json?ns=${NS}`, { headers: { Authorization: 'Bearer owner' } })).json();
+    const idLivret = Object.keys(pjT).find((k) => pjT[k].nom === 'livret-35-pages.pdf');
+    await fetch(`${DB}/dev/pj/${idLivret}/m/mini.json?ns=${NS}`, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } });
+    await A.reload(); await A.waitForSelector('.taskhead h1');
+    await tuile(A, 'livret-35-pages.pdf').locator('.ft-vis.pdf img').waitFor({ timeout: 20000 });
+    await tuile(A, 'livret-35-pages.pdf').locator('.ft-open').click();
+    await A.locator('.pdf-page canvas').first().waitFor({ timeout: 20000 });
+    if ((await A.innerText('.pdf-num')) !== 'Page 1 / 35') throw new Error('numéro de page du PDF : ' + (await A.innerText('.pdf-num')));
+    const dessinees = await A.locator('.pdf-page canvas').count();
+    if (dessinees < 1 || dessinees > 8) throw new Error(`les pages du PDF ne se dessinent pas au fur et à mesure (${dessinees} sur 35)`);
+    await A.waitForTimeout(300);
+    await shot(A, '07d-pdf-ordinateur');
+    await A.getByRole('button', { name: 'Agrandir' }).click();
+    if ((await A.innerText('.pdf-zv')) !== '125 %') throw new Error('zoom du PDF');
+    await A.$eval('.modal-body', (b) => { b.scrollTop = b.scrollHeight; });
+    await A.locator('.pdf-num', { hasText: 'Page 35 / 35' }).waitFor({ timeout: 10000 });
+    await A.locator('.pdf-page').last().locator('canvas').waitFor({ timeout: 20000 });
+    if (await A.locator('.pdf-page').first().locator('canvas').count()) throw new Error('la première page n’est pas effacée quand on est loin');
+    await A.keyboard.press('Escape'); await noModal(A);
+    await tuile(A, 'protege.pdf').locator('.ft-open').click();
+    await A.locator('.pdf-err', { hasText: 'mot de passe' }).waitFor({ timeout: 20000 });
+    if (!(await A.locator('.modal-foot').getByRole('button', { name: 'Télécharger' }).count())) throw new Error('pas de bouton Télécharger pour le PDF protégé');
+    await A.waitForTimeout(400);
+    await shot(A, '07e-pdf-protege');
+    await A.keyboard.press('Escape'); await noModal(A);
+    await tuile(A, 'abime.pdf').locator('.ft-open').click();
+    await A.locator('.pdf-err', { hasText: 'abîmé' }).waitFor({ timeout: 20000 });
+    await A.keyboard.press('Escape'); await noModal(A);
+
     log('léa : rend son travail');
     await B.goto(BASE + '#/taches');
     await B.getByText('Dessiner Pascale en colère').click();
     await B.getByRole('button', { name: 'Je m’y mets' }).click();
     await B.waitForTimeout(500);
+    /* aperçu d'un PDF sur téléphone : à la largeur de l'écran, net (écran haute résolution) */
+    await B.locator('.ftile[title="consignes-1-page.pdf"] .ft-open').click();
+    await B.locator('.pdf-page canvas').first().waitFor({ timeout: 20000 });
+    const net = await B.$eval('.pdf-page', (p) => ({ w: p.getBoundingClientRect().width, c: p.querySelector('canvas').width, dpr: devicePixelRatio, ecran: innerWidth }));
+    if (net.w > net.ecran || net.w < net.ecran * 0.8) throw new Error('page du PDF pas à la largeur du téléphone : ' + JSON.stringify(net));
+    if (net.c < net.w * net.dpr * 0.95) throw new Error('page du PDF floue sur téléphone : ' + JSON.stringify(net));
+    await B.waitForTimeout(300);
+    await shot(B, '07f-pdf-telephone');
+    await B.locator('.modal-head').getByRole('button', { name: 'Fermer' }).click(); await noModal(B);
+    await B.locator('.ftile[title="livret-35-pages.pdf"] .ft-open').click();
+    await B.locator('.pdf-page canvas').first().waitFor({ timeout: 20000 });
+    await B.getByRole('button', { name: 'Agrandir' }).click();
+    await B.$eval('.modal-body', (b) => { b.scrollTop = b.scrollHeight * 0.5; });
+    await B.locator('.pdf-num', { hasText: /Page 1[6-9] \/ 35/ }).waitFor({ timeout: 10000 });
+    await B.waitForTimeout(800);
+    if ((await B.locator('.pdf-page canvas').count()) > 8) throw new Error('trop de pages dessinées à la fois sur téléphone');
+    await shot(B, '07g-pdf-telephone-35-pages');
+    await B.locator('.modal-head').getByRole('button', { name: 'Fermer' }).click(); await noModal(B);
     await B.locator('#composer input[type=file]').setInputFiles(path.join(FILES, 'pascale.png'));
     await B.locator('#composer textarea').fill('Voici une première version, avec la transparence.');
     if (await B.locator('#composer input[type=range]').count()) throw new Error('le curseur du temps est encore là');

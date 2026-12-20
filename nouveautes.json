@@ -1,5 +1,16 @@
 [
   {
+    "n": 11,
+    "date": "2026-12-20",
+    "titre": "Les PDF s’ouvrent dans l’appli",
+    "points": [
+      "Un PDF joint à une tâche ou rendu s’ouvre maintenant directement dans l’appli, sans le télécharger : les pages défilent l’une sous l’autre, avec le numéro de page et des boutons pour zoomer.",
+      "Sur la vignette d’un PDF, tu vois une miniature de sa première page.",
+      "Si un PDF est protégé par un mot de passe ou abîmé, l’appli le dit clairement : tu peux toujours le télécharger."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 10,
     "date": "2026-12-20",
     "titre": "Temps de travail et orthographe",
