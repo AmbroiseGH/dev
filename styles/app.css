@@ -706,3 +706,15 @@ button.more { border: 0; background: none; padding: 0; cursor: pointer; color: v
   .votes-h .btn { width: 100%; }
   .vote-mot { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------- versions de l'équipe (fiche d'un jeu) ---------- */
+.versions { margin-bottom: 18px; }
+.versions-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.versions-h .card-t { margin: 0; display: flex; align-items: center; gap: 8px; }
+.versions .links { margin-bottom: 0; }
+.versions .version { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.versions .version .linkcard { flex: 1; min-width: 0; }
+.versions .lc-i { background: none !important; }
+.versions p.muted { margin: 0; }
+.gc-perso { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); margin: 0 0 8px; }
+.gc-perso .ic { width: 15px; height: 15px; }

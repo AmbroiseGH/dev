@@ -230,7 +230,30 @@
       },
       "jeux": {
         ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid).exists())",
-        ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin')"
+        ".write": "auth != null && auth.uid === root.child('dev/owner').val()",
+        "$gid": {
+          "perso": {
+            "$uid": {
+              ".write": "auth != null && ((auth.uid === $uid && root.child('dev/membres/' + auth.uid).exists() && root.child('dev/jeux/' + $gid + '/nom').exists()) || (!newData.exists() && auth.uid === root.child('dev/owner').val()))",
+              ".validate": "newData.hasChildren(['nom', 'url', 't'])",
+              "nom": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "url": {
+                ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/[^ ]+$/)"
+              },
+              "desc": {
+                ".validate": "newData.isString() && newData.val().length <= 160"
+              },
+              "t": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
       },
       "majs": {
         ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid).exists())",

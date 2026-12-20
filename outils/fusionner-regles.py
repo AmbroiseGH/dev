@@ -66,7 +66,17 @@ dev = {
       "$k": {".validate": NOW}
     }
   },
-  "jeux": {".read": MEMBER, ".write": ADMIN},
+  # fiches des jeux : seul le créateur les écrit (liens de la version promo et de la Beta) ;
+  # chaque membre peut y ajouter le lien de sa propre version (perso/<uid>), le créateur peut l'enlever
+  "jeux": {".read": MEMBER, ".write": OWNER_ONLY, "$gid": {"perso": {"$uid": {
+    ".write": "auth != null && ((auth.uid === $uid && root.child('dev/membres/' + auth.uid).exists() && root.child('dev/jeux/' + $gid + '/nom').exists()) || (!newData.exists() && auth.uid === root.child('dev/owner').val()))",
+    ".validate": "newData.hasChildren(['nom', 'url', 't'])",
+    "nom": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"},
+    "url": {".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/[^ ]+$/)"},
+    "desc": {".validate": "newData.isString() && newData.val().length <= 160"},
+    "t": {".validate": NOW},
+    "$other": {".validate": False}
+  }}}},
   "majs": {".read": MEMBER, ".write": ADMIN},
   "taches": {
     ".read": MEMBER,

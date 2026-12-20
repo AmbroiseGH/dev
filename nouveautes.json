@@ -1,5 +1,15 @@
 [
   {
+    "n": 9,
+    "date": "2026-12-20",
+    "titre": "Ta version du jeu sur sa fiche",
+    "points": [
+      "Sur la fiche d’un jeu (onglet Jeux), le bouton « Ajouter ma version » met le lien de ta propre copie du jeu, pour que l’équipe puisse l’essayer.",
+      "La version promo et la Beta ne changent pas : seul Ambroise modifie les fiches des jeux et leurs liens."
+    ],
+    "lien": "#/jeux"
+  },
+  {
     "n": 8,
     "date": "2026-12-20",
     "titre": "Plusieurs administrateurs",

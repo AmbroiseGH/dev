@@ -248,6 +248,16 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await shot(A, '19b-demandes-donnees');
 
     log('jeux et accueil');
+    log('léa : ajoute sa version du jeu (la fiche reste au créateur)');
+    await B.goto(BASE + '#/jeux/coc');
+    if (await B.getByRole('button', { name: 'Modifier', exact: true }).count()) throw new Error('Léa peut modifier la fiche du jeu');
+    await B.getByRole('button', { name: 'Ajouter ma version' }).click();
+    await B.getByLabel('Lien').fill('https://lea.github.io/clashofcabs/');
+    await B.getByLabel('Description').fill('Avec la neige de Noël');
+    await B.locator('.modal').getByRole('button', { name: 'Enregistrer' }).click();
+    await noModal(B);
+    await B.waitForSelector('.versions .version');
+    await shot(B, '19c-version-lea');
     await A.goto(BASE + '#/jeux/coc');
     await A.waitForSelector('.gamehero');
     await shot(A, '20-fiche-jeu');

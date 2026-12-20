@@ -235,9 +235,12 @@ await expect('A supprime le vote de B', true, a.del('dev/votes/v1'));
 
 /* administrateurs nommés par le créateur */
 await expect('B ne se nomme pas administrateur', false, b.patch(`dev/membres/${B.uid}`, { role: 'admin' }));
-await expect('C n’écrit pas les jeux avant d’être administrateur', false, c.put('dev/jeux/zz', { nom: 'Test' }));
+await expect('C n’écrit pas les objectifs avant d’être administrateur', false, c.put('dev/majs/zz', { nom: 'Test' }));
 await expect('A nomme C administrateur', true, a.patch(`dev/membres/${C.uid}`, { role: 'admin', perm: { stats: true, retours: true, idees: true, chat: true } }));
-await expect('C (administrateur) écrit les jeux', true, c.put('dev/jeux/zz', { nom: 'Test' }));
+await expect('C (administrateur) écrit les objectifs', true, c.put('dev/majs/zz', { nom: 'Test' }));
+await expect('C (administrateur) ne modifie pas la fiche du jeu de la promo', false, c.patch('dev/jeux/coc', { nom: 'Pirate' }));
+await expect('C (administrateur) ne change pas le lien de la version promo', false, c.put('dev/jeux/coc/liens/a/url', 'https://pirate.example'));
+await expect('C (administrateur) n’ajoute pas de fiche de jeu', false, c.put('dev/jeux/zz', { nom: 'Test' }));
 await expect('C (administrateur) lit les demandes d’inscription', true, c.get('dev/demandes'));
 await expect('C (administrateur) lit les demandes sur les données', true, c.get('ret'));
 await expect('C (administrateur) passe B en invité', true, c.patch(`dev/membres/${B.uid}`, { role: 'invite' }));
@@ -246,8 +249,19 @@ await expect('C (administrateur) ne touche pas au créateur', false, c.patch(`de
 await expect('C ne prend pas la place du créateur', false, c.put('dev/owner', C.uid));
 await expect('A repasse B en collaboratrice', true, a.patch(`dev/membres/${B.uid}`, { role: 'collab' }));
 await expect('A retire le rôle d’administrateur à C', true, a.patch(`dev/membres/${C.uid}`, { role: 'invite' }));
-await expect('C n’écrit plus les jeux', false, c.put('dev/jeux/zz2', { nom: 'Test' }));
-await expect('A supprime le jeu de test', true, a.del('dev/jeux/zz'));
+await expect('C n’écrit plus les objectifs', false, c.put('dev/majs/zz2', { nom: 'Test' }));
+await expect('A supprime l’objectif de test', true, a.del('dev/majs/zz'));
+/* versions des collaborateurs sur la fiche d'un jeu */
+const VP = { nom: 'Version de Tom', url: 'https://tom.github.io/clashofcabs/', desc: 'Mon essai', t: TS };
+await expect('C ajoute sa version au jeu', true, c.put(`dev/jeux/coc/perso/${C.uid}`, VP));
+await expect('C modifie sa version', true, c.put(`dev/jeux/coc/perso/${C.uid}/desc`, 'Avec la neige'));
+await expect('B n’écrit pas la version de C', false, b.put(`dev/jeux/coc/perso/${C.uid}`, { ...VP, nom: 'Faux' }));
+await expect('lien qui ne commence pas par https refusé', false, b.put(`dev/jeux/coc/perso/${B.uid}`, { ...VP, url: 'javascript:alert(1)' }));
+await expect('version sur un jeu inexistant refusée', false, b.put(`dev/jeux/zz404/perso/${B.uid}`, VP));
+await expect('un inconnu n’ajoute pas de version', false, d.put(`dev/jeux/coc/perso/${D.uid}`, VP));
+await expect('A enlève la version de C', true, a.del(`dev/jeux/coc/perso/${C.uid}`));
+await expect('B ajoute sa version', true, b.put(`dev/jeux/coc/perso/${B.uid}`, VP));
+await expect('B retire sa version', true, b.del(`dev/jeux/coc/perso/${B.uid}`));
 
 /* retrait */
 await expect('A retire B', true, a.del('dev/membres/' + B.uid));
