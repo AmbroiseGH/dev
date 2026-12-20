@@ -10,6 +10,12 @@ ADMIN = "auth != null && root.child('dev/owner').val() === auth.uid"
 MEMBER = "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid).exists())"
 def PERM(p): return f"auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/perm/{p}').val() === true)"
 NOW = "newData.isNumber() && newData.val() <= now"
+# Administrateurs : le propriétaire (dev/owner) et les membres de rôle « admin » qu'il a nommés.
+# Seul le propriétaire nomme ou retire un administrateur ; un administrateur nommé gère les autres membres.
+# (écrit « auth.uid === root… » pour ne pas être élargi par CO_ADMIN plus bas)
+OWNER_ONLY = "auth != null && auth.uid === root.child('dev/owner').val()"
+MEMBRES_WRITE = (OWNER_ONLY + " || (auth != null && root.child('dev/membres/' + auth.uid + '/role').val() === 'admin'"
+  " && $uid !== root.child('dev/owner').val() && data.child('role').val() !== 'admin' && newData.child('role').val() !== 'admin')")
 # lecture des statistiques et du formulaire pour les membres qui en ont la permission
 R['s']['.read'] = PERM('stats')
 for k in ['fb', 'tr', 'trp', 'trt']:
@@ -39,7 +45,7 @@ dev = {
     ".read": MEMBER,
     "$uid": {
       ".read": "auth != null && auth.uid === $uid",
-      ".write": ADMIN,
+      ".write": MEMBRES_WRITE,
       ".validate": "newData.hasChildren(['nom', 'role'])",
       "nom": {".write": "auth != null && auth.uid === $uid && data.exists()", ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"},
       "couleur": {".write": "auth != null && auth.uid === $uid && data.parent().exists()", ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)"},
@@ -211,6 +217,10 @@ dev = {
   }
 }
 R['dev'] = dev
+# partout où le propriétaire était seul administrateur, les administrateurs nommés le sont aussi
+OLD = "root.child('dev/owner').val() === auth.uid"
+CO_ADMIN = "(root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin')"
+txt = json.dumps(base, ensure_ascii=False, indent=2).replace(OLD, CO_ADMIN)
 out = sys.argv[2] if len(sys.argv) > 2 else 'regles-firebase.json'
-json.dump(base, open(out, 'w'), ensure_ascii=False, indent=2)
+open(out, 'w').write(txt)
 print('ok', len(open(out).read()))

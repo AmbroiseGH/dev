@@ -22,7 +22,7 @@ export function render(view) {
         h('span.row-main', h('b', d.nom), h('span.row-sub', `${d.email || 'sans e-mail'} · ${ago(d.t)}`)),
         h('div.row-actions', h('button.btn.sm.primary', { onclick: () => accept(u, d, 'collab') }, ic('check'), 'Collaborateur'), h('button.btn.sm.ghost', { onclick: () => accept(u, d, 'invite') }, 'Invité'),
           h('button.btn.sm.danger-ghost', { onclick: () => refuse(u, d) }, 'Refuser')))))) : null,
-      S.admin ? h('p.muted.small.legend', ic('info'), h('span', h('b', 'Collaborateur'), ' : voit tout (statistiques, retours et photos du formulaire, idées et bugs, chat). ', h('b', 'Invité'), ' : sans statistiques ni retours du formulaire. Tu peux ensuite cocher ou décocher chaque accès. Tout le monde voit l’accueil, les jeux, les tâches, les objectifs et l’équipe, et peut rendre le travail des tâches qu’on lui confie.')) : null,
+      S.admin ? h('p.muted.small.legend', ic('info'), h('span', h('b', 'Collaborateur'), ' : voit tout (statistiques, retours et photos du formulaire, idées et bugs, chat). ', h('b', 'Invité'), ' : sans statistiques ni retours du formulaire. Tu peux ensuite cocher ou décocher chaque accès. ', S.proprio ? h('b', 'Administrateur') : null, S.proprio ? ' : peut tout faire comme toi (tâches, objectifs, équipe, réponses aux idées, votes) ; toi seul nommes ou retires un administrateur. ' : null, ' Tout le monde voit l’accueil, les jeux, les tâches, les objectifs et l’équipe, et peut rendre le travail des tâches qu’on lui confie.')) : null,
       h('div.members', team.map((m) => memberCard(m))),
       S.admin && refused.length ? card('Accès refusés ou retirés', h('div.rows', refused.map(([u, d]) => h('div.row', h('span.row-main', h('b', d.nom), h('span.row-sub', d.email || '')), h('button.btn.sm.ghost', { onclick: () => accept(u, d, 'invite') }, 'Réintégrer comme invité'))))) : null,
       !team.length ? empty('users', 'Personne', '') : null);
@@ -34,13 +34,14 @@ export function render(view) {
   return stop;
 }
 
+/* Le créateur gère tout le monde (et nomme les administrateurs) ; un administrateur nommé gère les autres membres. */
+const gerable = (m) => S.admin && m.id !== S.owner && m.id !== S.uid && (S.proprio || m.role !== 'admin');
 function memberCard(m) {
-  const isAdm = m.role === 'admin';
   const d = S.demandes?.[m.id];
   return h('article.card.member', h('div.mem-h', avatar(m.id, 'lg'), h('div', h('b', m.nom + (m.id === S.uid ? ' (moi)' : '')), h('span.muted.small', roleLabel(m)), S.admin && d?.email ? h('span.muted.small.mono', d.email) : null),
     online(m.id) ? pill('en ligne', 'good') : null),
-  S.admin && !isAdm ? h('div.mem-perms',
-    h('div.seg.small', Object.entries(PRESETS).map(([k, p]) => h('button' + (m.role === k ? '.on' : ''), { type: 'button', onclick: () => setRole(m, k) }, p.label))),
+  gerable(m) ? h('div.mem-perms',
+    h('div.seg.small', Object.entries(PRESETS).filter(([k]) => k !== 'admin' || S.proprio).map(([k, p]) => h('button' + (m.role === k ? '.on' : ''), { type: 'button', onclick: () => setRole(m, k) }, p.label))),
     PERMS.map(([k, l]) => h('label.check', h('input', { type: 'checkbox', checked: !!m.perm?.[k], onchange: (e) => setPerm(m, k, e.target.checked) }), l)),
     h('button.btn.sm.danger-ghost', { onclick: () => removeMember(m) }, ic('x'), 'Retirer de l’équipe')) : null);
 }

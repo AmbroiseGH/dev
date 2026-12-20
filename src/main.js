@@ -142,7 +142,7 @@ const stopList = (l) => { for (const f of l.splice(0)) { try { f(); } catch { /*
 
 onAuth((user) => {
   stopList(stops); leaveApp();
-  Object.assign(S, { user, uid: user?.uid || '', admin: false, me: null, owner: null });
+  Object.assign(S, { user, uid: user?.uid || '', admin: false, proprio: false, me: null, owner: null });
   loaded.owner = loaded.me = false;
   if (!READY || !user) { showLogin(); return; }
   showBoot();
@@ -154,8 +154,9 @@ let adminFixing = false;
 async function decide() {
   if (!loaded.owner || !loaded.me) return;
   if (!S.owner) { leaveApp(); showSetup(); return; }
-  S.admin = S.owner === S.uid;
-  if (S.admin && !S.me) {
+  S.proprio = S.owner === S.uid;
+  S.admin = S.proprio || S.me?.role === 'admin';
+  if (S.proprio && !S.me) {
     if (adminFixing) return; adminFixing = true;
     try { await becomeAdmin(); } catch (e) { toast(frError(e), 'bad'); } finally { adminFixing = false; }
     return;
@@ -176,7 +177,7 @@ async function becomeAdmin() {
 }
 
 function enterApp() {
-  if (inApp) { syncCond(); emit('me'); drawNav(); route(); return; }
+  if (inApp) { syncCond(); suivi(); emit('me'); drawNav(); route(); return; }
   inApp = true;
   document.body.classList.add('in-app');
   const keep = (path, key, ...q) => appStops.push(watch(path, (v) => { S[key] = v || {}; emit(key); }, ...q));
@@ -189,7 +190,7 @@ function enterApp() {
   keep('dev/activite', 'activite');
   keep('dev/votes', 'votes');
   appStops.push(presence(S.uid));
-  if (S.admin) appStops.push(suiviActivite());
+  suivi();
   syncCond();
   buildShell();
   route();
@@ -211,6 +212,12 @@ async function nouveautes() {
 }
 /* Avancée de la semaine : seul l'administrateur peut lire tous les rendus et tout le chat ; son appli recalcule
    le bilan des 8 dernières semaines dès qu'une action arrive et le range dans dev/activite, que toute l'équipe lit sur l'accueil. */
+/* Le bilan d'activité est tenu par l'appli d'un administrateur (démarré ou arrêté si le rôle change). */
+let suiviStop = null;
+function suivi() {
+  if (S.admin && !suiviStop) suiviStop = suiviActivite();
+  else if (!S.admin && suiviStop) { suiviStop(); suiviStop = null; }
+}
 function suiviActivite() {
   let rendus = null, chatAll = null, timer = 0, dernier = '';
   const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
@@ -245,7 +252,7 @@ function syncCond() {
 }
 function leaveApp() {
   if (!inApp) return;
-  inApp = false; leavePage(); stopList(appStops);
+  inApp = false; leavePage(); stopList(appStops); if (suiviStop) { suiviStop(); suiviStop = null; }
   for (const k of Object.keys(cond)) { cond[k](); delete cond[k]; }
   Object.assign(S, { membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, votes: {}, activiteLocale: null });
   document.body.classList.remove('in-app');

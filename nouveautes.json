@@ -1,5 +1,15 @@
 [
   {
+    "n": 8,
+    "date": "2026-12-20",
+    "titre": "Plusieurs administrateurs",
+    "points": [
+      "Ambroise peut maintenant nommer d’autres administrateurs dans l’onglet Équipe.",
+      "Un administrateur peut faire tout ce qui se fait dans l’appli : créer et confier des tâches, valider les rendus, écrire les objectifs, répondre aux idées, accepter les nouveaux comptes."
+    ],
+    "lien": "#/equipe"
+  },
+  {
     "n": 7,
     "date": "2026-12-19",
     "titre": "Les votes d’équipe",

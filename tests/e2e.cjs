@@ -263,6 +263,18 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await B.waitForSelector('.dash .card');
     await shot(B, '23-accueil-lea-fin');
 
+    log('admin : nomme Léa administratrice, puis la remet collaboratrice');
+    await A.goto(BASE + '#/equipe');
+    await A.locator('.member', { hasText: 'Léa Martin' }).getByRole('button', { name: 'Administrateur' }).click();
+    await A.locator('.member', { hasText: 'Léa Martin' }).getByText('Administrateur', { exact: true }).first().waitFor();
+    await B.goto(BASE + '#/equipe');
+    await B.getByText('Inviter quelqu’un').waitFor();
+    await shot(B, '23b-lea-administratrice');
+    if (await B.locator('.member', { hasText: 'Ambroise' }).locator('.mem-perms').count()) throw new Error('Léa peut modifier le créateur');
+    if (await B.locator('.mem-perms').getByRole('button', { name: 'Administrateur' }).count()) throw new Error('Léa peut nommer des administrateurs');
+    await A.locator('.member', { hasText: 'Léa Martin' }).getByRole('button', { name: 'Collaborateur' }).click();
+    await B.getByText('Inviter quelqu’un').waitFor({ state: 'detached' });
+
     log('admin : retire les statistiques à Léa');
     await A.goto(BASE + '#/equipe');
     await A.locator('.member', { hasText: 'Léa Martin' }).getByLabel('Statistiques des joueurs').uncheck();

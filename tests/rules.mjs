@@ -233,6 +233,22 @@ await expect('A clôt le sondage de C', true, a.put('dev/votes/v3/clos', TS));
 await expect('C supprime son sondage', true, c.del('dev/votes/v3'));
 await expect('A supprime le vote de B', true, a.del('dev/votes/v1'));
 
+/* administrateurs nommés par le créateur */
+await expect('B ne se nomme pas administrateur', false, b.patch(`dev/membres/${B.uid}`, { role: 'admin' }));
+await expect('C n’écrit pas les jeux avant d’être administrateur', false, c.put('dev/jeux/zz', { nom: 'Test' }));
+await expect('A nomme C administrateur', true, a.patch(`dev/membres/${C.uid}`, { role: 'admin', perm: { stats: true, retours: true, idees: true, chat: true } }));
+await expect('C (administrateur) écrit les jeux', true, c.put('dev/jeux/zz', { nom: 'Test' }));
+await expect('C (administrateur) lit les demandes d’inscription', true, c.get('dev/demandes'));
+await expect('C (administrateur) lit les demandes sur les données', true, c.get('ret'));
+await expect('C (administrateur) passe B en invité', true, c.patch(`dev/membres/${B.uid}`, { role: 'invite' }));
+await expect('C (administrateur) ne nomme pas B administrateur', false, c.patch(`dev/membres/${B.uid}`, { role: 'admin' }));
+await expect('C (administrateur) ne touche pas au créateur', false, c.patch(`dev/membres/${A.uid}`, { role: 'invite' }));
+await expect('C ne prend pas la place du créateur', false, c.put('dev/owner', C.uid));
+await expect('A repasse B en collaboratrice', true, a.patch(`dev/membres/${B.uid}`, { role: 'collab' }));
+await expect('A retire le rôle d’administrateur à C', true, a.patch(`dev/membres/${C.uid}`, { role: 'invite' }));
+await expect('C n’écrit plus les jeux', false, c.put('dev/jeux/zz2', { nom: 'Test' }));
+await expect('A supprime le jeu de test', true, a.del('dev/jeux/zz'));
+
 /* retrait */
 await expect('A retire B', true, a.del('dev/membres/' + B.uid));
 await expect('B retiré ne lit plus les jeux', false, b.get('dev/jeux'));

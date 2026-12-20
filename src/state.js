@@ -1,6 +1,6 @@
 /* L'état partagé de l'appli : qui est connecté, l'équipe, les jeux, les tâches… tenus à jour en direct par main.js. */
 export const S = {
-  user: null, uid: '', admin: false, me: null, owner: null,
+  user: null, uid: '', admin: false, proprio: false, me: null, owner: null,
   membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, votes: {}, activiteLocale: null
 };
 
@@ -22,11 +22,12 @@ export const PERMS = [
   ['chat', 'Chat']
 ];
 export const PRESETS = {
+  admin: { label: 'Administrateur', perm: { stats: true, retours: true, idees: true, chat: true } },
   collab: { label: 'Collaborateur', perm: { stats: true, retours: true, idees: true, chat: true } },
   invite: { label: 'Invité', perm: { stats: false, retours: false, idees: true, chat: true } }
 };
 export const can = (p) => S.admin || S.me?.perm?.[p] === true;
-export const roleLabel = (m) => (m?.role === 'admin' ? 'Administrateur' : PRESETS[m?.role]?.label || 'Collaborateur');
+export const roleLabel = (m) => (m?.id && m.id === S.owner ? 'Administrateur (créateur)' : PRESETS[m?.role]?.label || 'Collaborateur');
 
 export const nom = (uid) => S.membres[uid]?.nom || (uid === S.uid ? S.me?.nom : '') || 'Ancien membre';
 export const prenom = (uid) => nom(uid).split(/\s+/)[0];
