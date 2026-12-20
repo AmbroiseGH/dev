@@ -16,4 +16,12 @@ ok(s.e.temps === 90 && s.e.rendus === 1 && s.e.valides === 1 && s.e.idees === 1 
 ok(s.p.M.temps === 90 && s.p.M.valides === 1 && s.p.M.coms === 1 && s.p.L.idees === 1, 'ce que chacun a fait');
 ok(p.e.temps === 30 && p.e.rendus === 1 && p.e.messages === 1 && p.p.L.rendus === 1, 'semaine précédente');
 ok(Object.keys(W).length === 2, 'seulement les 8 dernières semaines');
+/* temps passé à préparer une tâche : pour son auteur, dans la semaine de sa création */
+const T = calculerSemaines({
+  rendus: { t1: { a: { par: 'M', type: 'envoi', t: now - J, duree: 90 } } },
+  taches: { t1: { par: 'A', t: now - 2 * J, dureeCreation: 45 }, t2: { par: 'A', t: now - 7 * J, dureeCreation: 20 }, t3: { par: 'A', t: now }, t4: { par: 'A', t: now - 70 * J, dureeCreation: 60 }, t5: { t: now, dureeCreation: 10 } }
+}, now);
+ok(T['2026-12-14'].e.temps === 135 && T['2026-12-14'].p.A.temps === 45 && T['2026-12-14'].p.M.temps === 90 && T['2026-12-14'].e.rendus === 1, 'temps de préparation des tâches (semaine en cours)');
+ok(T['2026-12-07'].e.temps === 20 && T['2026-12-07'].p.A.temps === 20 && T['2026-12-07'].e.rendus === 0, 'temps de préparation (semaine précédente, pas un rendu)');
+ok(Object.keys(T).length === 2, 'tâches trop anciennes ignorées');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);

@@ -107,7 +107,8 @@ function detail(view, tid) {
             S.admin && e === 'rendu' ? h('div.row-actions', h('button.btn.sm.good', { onclick: () => review(t, tid, u, true) }, ic('check'), 'Valider'), h('button.btn.sm.ghost', { onclick: () => review(t, tid, u, false) }, 'À revoir')) : null,
             S.admin && (e === 'valide' || e === 'a_revoir') ? h('button.link.small', { onclick: () => review(t, tid, u, e !== 'valide') }, e === 'valide' ? 'Demander des corrections' : 'Valider quand même') : null);
         })) : h('p.muted', 'Personne pour l’instant.')),
-          h('p.muted.small', `Créée ${ago(t.t)}${t.modif && t.modif - (t.t || 0) > 60000 ? ` · modifiée ${ago(t.modif)}` : ''}`))));
+          h('p.muted.small.creee', `Créée${t.par ? ' par ' + nom(t.par) : ''} ${ago(t.t)}${t.modif && t.modif - (t.t || 0) > 60000 ? ` · modifiée ${ago(t.modif)}` : ''}`,
+            t.dureeCreation ? h('span.pill.plain.duree', { title: 'Temps passé à préparer cette tâche' }, ic('clock'), fmtDuree(t.dureeCreation)) : null))));
   };
   const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('majs')) { startRendus(); draw(); } });
   startRendus(); draw();
@@ -128,29 +129,20 @@ function thread(rendus, tid) {
       fileList(r.pj))));
 }
 
-/* Temps passé : une jauge par crans de 5 minutes (jusqu'à 8 h) et deux cases heures / minutes à remplir à la main
-   (jusqu'à 24 h, à la minute près). Les deux restent accordées ; 0 = pas précisé. */
-const JMAX = 480;
-function jauge(minutes = 0) {
+/* Temps passé : deux cases heures / minutes (jusqu'à 24 h, à la minute près ; 0 = pas précisé).
+   el.minutes() donne le total en minutes, el.reset() vide les cases. Sert aussi au temps de préparation d'une tâche. */
+export function jauge(minutes = 0, label = 'Temps passé sur ce travail') {
   let m = Math.max(0, Math.min(1440, Math.round(minutes) || 0));
-  const r = h('input.jauge', { type: 'range', min: 0, max: JMAX, step: 5, 'aria-label': 'Temps passé' });
   const fH = h('input.jauge-n', { type: 'number', min: 0, max: 24, step: 1, inputmode: 'numeric', 'aria-label': 'Heures', placeholder: '0' });
   const fM = h('input.jauge-n', { type: 'number', min: 0, max: 59, step: 1, inputmode: 'numeric', 'aria-label': 'Minutes', placeholder: '0' });
-  const out = h('b.jauge-v');
-  const show = (from) => {
-    out.textContent = m ? fmtDuree(m) : 'Pas précisé';
-    if (from !== 'range') r.value = Math.min(JMAX, m);
-    r.style.setProperty('--p', (100 * Math.min(JMAX, m)) / JMAX + '%');
-    if (from !== 'num') { fH.value = m ? String(Math.floor(m / 60)) : ''; fM.value = m ? String(m % 60) : ''; }
-  };
-  r.addEventListener('input', () => { m = Number(r.value); show('range'); });
-  const fromNum = () => { const hh = Math.max(0, Math.floor(Number(fH.value) || 0)), mm = Math.max(0, Math.floor(Number(fM.value) || 0)); m = Math.min(1440, hh * 60 + mm); show('num'); };
+  /* zéro = case vide (le « 0 » grisé reste visible) ; une case n'est réécrite que si besoin, pour ne pas gêner la frappe */
+  const show = () => { const hv = m >= 60 ? String(Math.floor(m / 60)) : '', mv = m % 60 ? String(m % 60) : ''; if (fH.value !== hv) fH.value = hv; if (fM.value !== mv) fM.value = mv; };
+  const fromNum = () => { const hh = Math.max(0, Math.floor(Number(fH.value) || 0)), mm = Math.max(0, Math.floor(Number(fM.value) || 0)); m = Math.min(1440, hh * 60 + mm); };
   fH.addEventListener('input', fromNum); fM.addEventListener('input', fromNum);
-  const tidy = () => show(); fH.addEventListener('change', tidy); fM.addEventListener('change', tidy);
+  fH.addEventListener('change', show); fM.addEventListener('change', show); // 90 min devient 1 h 30
   show();
-  const el = h('div.field.jauge-f', h('span.lab', 'Temps passé sur ce travail ', out), r,
-    h('div.jauge-ticks', h('span', '0'), h('span', '2 h'), h('span', '4 h'), h('span', '6 h'), h('span', '8 h')),
-    h('div.jauge-man', h('span', 'Ou à la main :'), fH, h('span', 'h'), fM, h('span', 'min')),
+  const el = h('div.field.jauge-f', { role: 'group', 'aria-label': label }, h('span.lab', label),
+    h('div.jauge-man', fH, h('span', 'h'), fM, h('span', 'min')),
     h('small.muted', 'Ce temps compte dans l’avancée de la semaine de l’équipe.'));
   el.minutes = () => m;
   el.reset = () => { m = 0; show(); };
@@ -294,12 +286,13 @@ export function editTask(tid, preset = {}) {
   drawOld();
   const pick = picker({ label: 'Joindre des fichiers de référence' });
   const bar = progressBar(); bar.hidden = true;
+  const fDur = jauge(t.dureeCreation || 0, 'Temps passé à préparer cette tâche');
   const body = h('div.form', field('Titre', fTitre), field('Consignes', fTexte, 'Mise en forme : - liste, **gras**, [texte](https://lien).'),
     h('div.form-2', field('Jeu', fJeu), majField),
     h('div.field', h('span.lab', 'Confier à'), people.length ? fPour : h('p.muted.small', 'Personne dans l’équipe pour l’instant.')),
     h('div.field', h('span.lab', 'À rendre'), fAtt),
     h('div.form-2', field('Échéance', fDue), h('div.field', h('span.lab', 'Priorité'), fPrio)),
-    h('div.field', h('span.lab', 'Fichiers de référence'), oldList, pick.el), bar);
+    h('div.field', h('span.lab', 'Fichiers de référence'), oldList, pick.el), fDur, bar);
   modal({ title: tid ? 'Modifier la tâche' : 'Nouvelle tâche', wide: true, body, actions: [
     { label: 'Annuler', kind: 'ghost' },
     { label: tid ? 'Enregistrer' : 'Créer la tâche', kind: 'primary', onClick: async () => {
@@ -308,7 +301,7 @@ export function editTask(tid, preset = {}) {
       const added = files.length ? await uploadAll(files, { bar: bar.set }) : {};
       const pour = Object.fromEntries(fPour.values().map((u) => [u, true]));
       const data = { titre, texte: fTexte.value.trim(), jeu: fJeu.value || null, majId: fMaj.value || null, pour, attendu: Object.fromEntries(fAtt.values().map((a) => [a, true])),
-        echeance: fDue.value || null, priorite: fPrio.values()[0] || 'normale', pj: { ...keep, ...added }, modif: TS() };
+        echeance: fDue.value || null, priorite: fPrio.values()[0] || 'normale', pj: { ...keep, ...added }, dureeCreation: fDur.minutes() || null, modif: TS() };
       if (!Object.keys(data.pj).length) data.pj = null;
       if (tid) {
         for (const fid of Object.keys(t.pj || {})) if (!keep[fid]) await del('dev/pj/' + fid).catch(() => {});

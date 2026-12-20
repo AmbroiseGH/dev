@@ -102,6 +102,8 @@ await expect('A crée une tâche pour B', true, a.put('dev/taches/t1', { titre: 
 await expect('A crée une tâche pour C', true, a.put('dev/taches/t2', { titre: 'Son', pour: { [C.uid]: true }, t: TS }));
 await expect('B ne crée pas de tâche', false, b.put('dev/taches/t3', { titre: 'Moi', pour: { [B.uid]: true } }));
 await expect('B ne change pas le titre', false, b.put('dev/taches/t1/titre', 'Autre'));
+await expect('A note son temps de préparation', true, a.patch('dev/taches/t1', { dureeCreation: 45 }));
+await expect('B ne change pas le temps de préparation', false, b.patch('dev/taches/t1', { dureeCreation: 600 }));
 await expect('B dit « en cours »', true, b.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'en_cours', t: TS }));
 await expect('B dit « rendu »', true, b.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'rendu', t: TS }));
 await expect('B ne se valide pas', false, b.put(`dev/taches/t1/suivi/${B.uid}`, { etat: 'valide', t: TS }));

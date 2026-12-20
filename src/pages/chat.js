@@ -1,7 +1,7 @@
 /* Chat de l'équipe : un seul salon, pour écrire simplement. */
 import { S, onState, prenom, nom, online, membresList } from '../state.js';
 import { put, del, newKey, TS, frError, R, query, limitToLast, onChildAdded, onChildRemoved, onChildChanged } from '../fb.js';
-import { h, ic, linkify, toast, fmtTime, fmtLongDay, dayKey, confirmBox, fill } from '../ui.js';
+import { h, ic, TEXTE, linkify, toast, fmtTime, fmtLongDay, dayKey, confirmBox, fill } from '../ui.js';
 import { head, avatar } from './common.js';
 
 /* Réactions : une par personne et par message ; toucher la même la retire, une autre la remplace. */
@@ -21,7 +21,7 @@ export function render(view) {
     return h('div.creacts', chips, add, pick);
   };
   const list = h('div.chat-list', { role: 'log', 'aria-live': 'polite' });
-  const txt = h('textarea', { rows: 1, maxlength: 2000, placeholder: 'Écris un message…', 'aria-label': 'Message' });
+  const txt = h('textarea', { ...TEXTE, rows: 1, maxlength: 2000, placeholder: 'Écris un message…', 'aria-label': 'Message' });
   const send = h('button.btn.primary.icon-only', { type: 'button', 'aria-label': 'Envoyer', onclick: () => post() }, ic('send'));
   const onlineBox = h('div.chat-online');
   fill(view, head('Chat', 'Pour toute l’équipe.'), onlineBox, h('div.chat', list, h('div.chat-compose', txt, send)));

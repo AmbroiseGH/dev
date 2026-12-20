@@ -1,5 +1,16 @@
 [
   {
+    "n": 10,
+    "date": "2026-12-20",
+    "titre": "Temps de travail et orthographe",
+    "points": [
+      "Le temps passé se note maintenant simplement, en heures et en minutes, dans deux petites cases (jusqu’à 24 h).",
+      "Le temps passé à préparer une tâche compte aussi dans l’avancée de la semaine de l’équipe : il se note dans le formulaire de la tâche et s’affiche à côté de son créateur.",
+      "Le correcteur d’orthographe de ton navigateur ou de ton téléphone marche dans tous les champs de texte : les fautes sont soulignées et tu peux choisir la bonne orthographe."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 9,
     "date": "2026-12-20",
     "titre": "Ta version du jeu sur sa fiche",

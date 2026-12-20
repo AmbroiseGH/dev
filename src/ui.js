@@ -153,8 +153,11 @@ export function confirmBox(text, { ok = 'Confirmer', danger = false, title = 'Co
 export function field(label, input, hint) {
   return h('label.field', h('span.lab', label), input, hint ? h('span.hint', hint) : null);
 }
-export const input = (attrs = {}) => h('input', { type: 'text', ...attrs });
-export const area = (attrs = {}) => { const t = h('textarea', { rows: 4, ...attrs }); if (attrs.value) t.value = attrs.value; return t; };
+/* Correcteur d'orthographe du navigateur (soulignés, suggestions, majuscule en début de phrase sur téléphone) :
+   par défaut dans les zones de texte et les champs texte ou recherche, pas dans les e-mails, mots de passe, liens, nombres. */
+export const TEXTE = { spellcheck: 'true', lang: 'fr', autocorrect: 'on', autocapitalize: 'sentences' };
+export const input = (attrs = {}) => { const type = attrs.type || 'text'; return h('input', { type: 'text', ...(type === 'text' || type === 'search' ? TEXTE : {}), ...attrs }); };
+export const area = (attrs = {}) => { const t = h('textarea', { rows: 4, ...TEXTE, ...attrs }); if (attrs.value) t.value = attrs.value; return t; };
 export function select(options, value, attrs = {}) {
   const s = h('select', attrs, options.map(([v, l]) => h('option', { value: v }, l)));
   s.value = value ?? options[0]?.[0] ?? '';
