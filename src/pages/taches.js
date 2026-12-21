@@ -4,8 +4,8 @@ import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxL
 import { nouvelleIdee } from './idees.js';
 import { fmtDuree } from '../activite.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
-import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, seg, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
-import { head, back, card, avatar, who, jeuTag, jeuSelect } from './common.js';
+import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
+import { head, back, card, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
 import { picker, uploadAll, fileList, fileTile, progressBar } from '../files.js';
 
 export const ATTENDUS = [['image', 'Image', 'image'], ['son', 'Son', 'music'], ['texte', 'Texte', 'text'], ['fichier', 'Fichier', 'file'], ['lien', 'Lien', 'link']];
@@ -19,32 +19,41 @@ export function render(view, args) {
 /* ---------- la liste ---------- */
 function list(view, jeu0) {
   const hasMine = () => Object.values(S.taches || {}).some((t) => t.pour?.[S.uid]);
-  let scope = S.admin || !hasMine() ? 'all' : 'mine', jeu = jeu0 || '', showDone = false;
+  const f = filtres('taches', { scope: S.admin || !hasMine() ? 'all' : 'mine' });
+  if (jeu0) f.set('cat', jeu0);
   const draw = () => {
+    const avecMes = hasMine() || S.admin, scope = avecMes ? f.F.scope : 'all';
     let T = Object.entries(S.taches || {}).map(([id, t]) => ({ id, ...t }));
     if (scope === 'mine') T = T.filter((t) => t.pour?.[S.uid]);
-    if (jeu) T = T.filter((t) => t.jeu === jeu);
-    const byDue = (a, b) => (a.echeance || '9999').localeCompare(b.echeance || '9999') || (b.priorite === 'haute') - (a.priorite === 'haute') || (b.t || 0) - (a.t || 0);
-    let groups;
-    if (scope === 'mine') {
-      const e = (t) => etatDe(t, S.uid);
-      groups = [['À faire', T.filter((t) => !t.fini && ['a_faire', 'en_cours', 'a_revoir'].includes(e(t)))], ['Rendues, en attente de l’administrateur', T.filter((t) => !t.fini && e(t) === 'rendu')], ['Terminées', T.filter((t) => t.fini || e(t) === 'valide'), true]];
-    } else {
-      groups = [['À vérifier', T.filter((t) => groupeTache(t) === 'rendu')], ['À revoir', T.filter((t) => groupeTache(t) === 'a_revoir')], ['En cours', T.filter((t) => groupeTache(t) === 'ouvert')], ['Terminées', T.filter((t) => groupeTache(t) === 'fini'), true]];
-    }
-    const fSel = jeuSelect(jeu); fSel.onchange = () => { jeu = fSel.value; draw(); };
     const total = T.length;
-    fill(view, 
+    if (f.F.cat) T = T.filter((t) => t.jeu === f.F.cat);
+    /* terminée : pour moi (Mes tâches) quand mon travail est validé, pour l'équipe (Toutes) quand tout le monde l'est */
+    const finie = (t) => (scope === 'mine' ? t.fini || etatDe(t, S.uid) === 'valide' : groupeTache(t) === 'fini');
+    const etat = f.F.etat;
+    T = T.filter((t) => selonEtat(etat, t, finie(t)));
+    const byDue = (a, b) => (a.echeance || '9999').localeCompare(b.echeance || '9999') || (b.priorite === 'haute') - (a.priorite === 'haute') || (b.t || 0) - (a.t || 0);
+    const recent = (a, b) => (b.archiveLe || b.modif || b.t || 0) - (a.archiveLe || a.modif || a.t || 0);
+    let groups;
+    if (etat !== 'cours') groups = [[etat === 'archives' ? 'Archives' : 'Terminées', T.sort(recent)]];
+    else if (scope === 'mine') {
+      const e = (t) => etatDe(t, S.uid);
+      groups = [['À faire', T.filter((t) => ['a_faire', 'en_cours', 'a_revoir'].includes(e(t)))], ['Rendues, en attente de l’administrateur', T.filter((t) => e(t) === 'rendu')]];
+    } else {
+      groups = [['À vérifier', T.filter((t) => groupeTache(t) === 'rendu')], ['À revoir', T.filter((t) => groupeTache(t) === 'a_revoir')], ['En cours', T.filter((t) => groupeTache(t) === 'ouvert')]];
+    }
+    const vide = etat === 'archives' ? 'Aucune tâche archivée.' : etat === 'finis' ? 'Aucune tâche terminée.' : 'Aucune tâche en cours.';
+    fill(view,
       head('Tâches', S.admin ? 'Crée une tâche, confie-la, puis vérifie ce qui t’est rendu.' : 'Le travail confié par l’administrateur, et ce que tu lui as rendu.',
         S.admin ? h('button.btn.primary', { onclick: () => editTask() }, ic('plus'), 'Nouvelle tâche') : null),
-      h('div.toolbar', hasMine() || S.admin ? seg([['mine', 'Mes tâches'], ['all', 'Toutes']], scope, (v) => { scope = v; draw(); }) : null, fSel),
-      total ? h('div.groups', groups.map(([title, items, done]) => {
-        if (!items.length && (done || title === 'À revoir')) return null;
-        items.sort(byDue);
-        const shown = done && !showDone ? [] : items;
-        return h('section.group', h('h2.group-t', title, h('span.n', String(items.length)), done && items.length ? h('button.link', { onclick: () => { showDone = !showDone; draw(); } }, showDone ? 'masquer' : 'afficher') : null),
-          shown.length ? h('div.tasklist', shown.map(taskCard)) : (done ? null : h('p.muted.small', 'Rien ici.')));
-      })) : empty('tasks', scope === 'mine' ? 'Aucune tâche pour toi' : 'Aucune tâche', S.admin ? 'Crée la première avec le bouton « Nouvelle tâche ».' : 'L’administrateur ne t’a encore rien confié.'));
+      barreFiltres(f, { propre: avecMes ? { cle: 'scope', options: [['mine', 'Mes tâches'], ['all', 'Toutes']] } : null }, draw),
+      !total ? empty('tasks', scope === 'mine' ? 'Aucune tâche pour toi' : 'Aucune tâche', S.admin ? 'Crée la première avec le bouton « Nouvelle tâche ».' : 'L’administrateur ne t’a encore rien confié.')
+        : !T.length ? empty('tasks', 'Rien ici', vide)
+        : h('div.groups', groups.map(([title, items]) => {
+          if (!items.length && (etat !== 'cours' || title === 'À revoir')) return null;
+          if (etat === 'cours') items.sort(byDue);
+          return h('section.group', h('h2.group-t', title, h('span.n', String(items.length))),
+            items.length ? h('div.tasklist', items.map(taskCard)) : h('p.muted.small', 'Rien ici.'));
+        })));
   };
   const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('jeux') || w.has('comsRendus') || w.has('lu')) draw(); });
   draw();

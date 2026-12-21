@@ -2,24 +2,24 @@
 import { S, onState, jeuxList, groupeTache } from '../state.js';
 import { put, patch, del, newKey, TS } from '../fb.js';
 import { h, ic, md, modal, confirmBox, toast, field, input, area, empty, dueInfo, plural, fill } from '../ui.js';
-import { head, jeuTag, jeuSelect } from './common.js';
+import { head, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
 import { editTask } from './taches.js';
 
 const ST = { prevu: ['Prévu', ''], en_cours: ['En cours', 'info'], fait: ['Fait', 'good'] };
 const NEXT = { prevu: 'en_cours', en_cours: 'fait', fait: 'prevu' };
 
 export function render(view) {
-  let jeu = '', showOld = false;
+  const f = filtres('objectifs');
   const draw = () => {
-    const all = Object.entries(S.majs || {}).map(([id, m]) => ({ id, ...m })).filter((m) => !jeu || m.jeu === jeu)
+    const etat = f.F.etat;
+    const L = Object.entries(S.majs || {}).map(([id, m]) => ({ id, ...m })).filter((m) => (!f.F.cat || m.jeu === f.F.cat) && selonEtat(etat, m, m.sortie))
       .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.ordre ?? 9) - (b.ordre ?? 9) || (a.t || 0) - (b.t || 0));
-    const now = all.filter((m) => !m.sortie), old = all.filter((m) => m.sortie).reverse();
-    const fSel = jeuSelect(jeu); fSel.onchange = () => { jeu = fSel.value; draw(); };
-    fill(view, 
+    if (etat !== 'cours') L.reverse(); // sorties et archives : les plus récentes d'abord
+    const rien = etat === 'archives' ? ['Aucune mise à jour archivée', ''] : etat === 'finis' ? ['Aucune mise à jour sortie', ''] : ['Aucune mise à jour en préparation', S.admin ? 'Crée-en une et écris ses objectifs : toute l’équipe les verra.' : 'L’administrateur n’a pas encore écrit de mise à jour.'];
+    fill(view,
       head('Objectifs des mises à jour', 'Ce que chaque mise à jour doit apporter, et où on en est.', S.admin ? h('button.btn.primary', { onclick: () => editMaj() }, ic('plus'), 'Nouvelle mise à jour') : null),
-      h('div.toolbar', fSel),
-      now.length ? h('div.majs', now.map(majCard)) : empty('flag', 'Aucune mise à jour en préparation', S.admin ? 'Crée-en une et écris ses objectifs : toute l’équipe les verra.' : 'L’administrateur n’a pas encore écrit de mise à jour.'),
-      old.length ? h('section.group', h('h2.group-t', 'Sorties', h('span.n', String(old.length)), h('button.link', { onclick: () => { showOld = !showOld; draw(); } }, showOld ? 'masquer' : 'afficher')), showOld ? h('div.majs', old.map(majCard)) : null) : null);
+      barreFiltres(f, {}, draw),
+      L.length ? h('div.majs', L.map(majCard)) : empty('flag', ...rien));
   };
   const stop = onState((w) => { if (w.has('majs') || w.has('jeux') || w.has('taches')) draw(); });
   draw();

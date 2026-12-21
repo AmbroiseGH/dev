@@ -1,6 +1,6 @@
 /* Morceaux d'interface partagés par les pages. */
 import { S, nom, colorOf, initials, online, categorie, categoriesList } from '../state.js';
-import { h, ic, select } from '../ui.js';
+import { h, ic, select, seg } from '../ui.js';
 
 export function avatar(uid, size = '') {
   return h('span.av' + (size ? '.' + size : ''), { style: { background: colorOf(uid) }, title: nom(uid), 'aria-hidden': 'true' },
@@ -17,3 +17,30 @@ export const jeuTag = (id) => { const c = categorie(id); return c ? h('span.tag'
 export const jeuSelect = (value, withNone = 'Toutes les catégories') => select([...(withNone ? [['', withNone]] : []), ...categoriesList().map((j) => [j.id, j.nom])], value || '', { 'aria-label': 'Catégorie' });
 export const back = (href, label) => h('a.back', { href }, ic('left'), label);
 export const counter = (n, kind = '') => (n ? h('span.badge' + (kind ? '.' + kind : ''), String(n > 99 ? '99+' : n)) : null);
+
+/* Barre de filtres commune à Tâches, Idées et bugs et Objectifs, toujours dans le même ordre :
+   1) Catégorie, 2) État (En cours / Terminés / Archives), 3) le choix propre à la page s'il y en a un, puis à droite (tri…).
+   Les choix sont retenus pendant la session, page par page. */
+export const ETATS_FILTRE = [['cours', 'En cours'], ['finis', 'Terminés'], ['archives', 'Archives']];
+const FKEY = 'dev-filtres';
+const lireFiltres = () => { try { return JSON.parse(sessionStorage.getItem(FKEY) || '{}') || {}; } catch { return {}; } };
+export function filtres(page, defauts = {}) {
+  const F = { cat: '', etat: 'cours', ...defauts, ...(lireFiltres()[page] || {}) };
+  const set = (k, v) => { F[k] = v; const t = lireFiltres(); t[page] = { ...F }; try { sessionStorage.setItem(FKEY, JSON.stringify(t)); } catch { /* stockage interdit */ } };
+  return { F, set };
+}
+/* f : filtres(page) ; archives : proposer « Archives » (pas encore pour les idées) ;
+   propre : { cle, options: [[valeur, libellé, nombre?]] } ; droite : élément placé à droite (tri). */
+export function barreFiltres(f, { archives = true, propre = null, droite = null } = {}, redraw) {
+  const etats = ETATS_FILTRE.filter(([k]) => archives || k !== 'archives');
+  if (!etats.some(([k]) => k === f.F.etat)) f.F.etat = 'cours';
+  const cat = jeuSelect(f.F.cat);
+  if (cat.value !== f.F.cat) f.F.cat = cat.value; // catégorie disparue entre-temps
+  cat.onchange = () => { f.set('cat', cat.value); redraw(); };
+  const etat = seg(etats, f.F.etat, (v) => { f.set('etat', v); redraw(); });
+  etat.setAttribute('aria-label', 'État');
+  const choix = propre ? seg(propre.options, f.F[propre.cle], (v) => { f.set(propre.cle, v); redraw(); }) : null;
+  return h('div.toolbar.filtres', { role: 'group', 'aria-label': 'Filtres' }, cat, etat, choix, droite ? h('div.f-droite', droite) : null);
+}
+/* Un élément est-il dans l'état choisi ? clos = terminé (tâche finie, idée réalisée ou écartée, mise à jour sortie). */
+export const selonEtat = (etat, x, clos) => (etat === 'archives' ? !!x.archive : !x.archive && (etat === 'finis' ? !!clos : !clos));

@@ -191,6 +191,10 @@ select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmln
 .more .ic { width: 16px; height: 16px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 18px; }
 .toolbar input[type=search] { max-width: 300px; }
+/* barre de filtres commune (Tâches, Idées et bugs, Objectifs) */
+.filtres .seg { flex-wrap: nowrap; flex: none; }
+.filtres select { flex: none; }
+.filtres .f-droite { margin-left: auto; flex: none; }
 .tabsbar { justify-content: space-between; }
 .rows { display: flex; flex-direction: column; }
 .row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none !important; flex-wrap: wrap; }
@@ -591,6 +595,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   .modal { max-width: none !important; border-radius: 20px 20px 0 0; max-height: 92vh; padding-bottom: env(safe-area-inset-bottom); }
   .rb { grid-template-columns: minmax(90px, 40%) 1fr 76px; }
   .toolbar input[type=search] { max-width: none; flex: 1 1 200px; }
+  .toolbar.filtres { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 2px 16px 4px; gap: 8px; }
+  .toolbar.filtres::-webkit-scrollbar { display: none; }
+  .filtres .seg button { padding: 7px 11px; }
   .inline-form { flex-direction: column; }
   #toasts { bottom: calc(var(--tabbar) + 18px + env(safe-area-inset-bottom)); }
 }
