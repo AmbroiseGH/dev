@@ -204,6 +204,51 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await noModal(B);
     await shot(B, '09b-fiche-idee-rendue');
 
+    log('commentaires sous le rendu : admin, puis léa (badge, réponse, repli, suppression)');
+    await B.goto(BASE + '#/accueil'); await B.waitForSelector('.hello h1');
+    const rA = A.locator('.msg.envoi').first(), btnA = rA.locator('.rc-btn');
+    await btnA.filter({ hasText: 'Commentaires (0)' }).waitFor({ timeout: 15000 });
+    if ((await rA.locator('.rcoms textarea').evaluate((t) => t.spellcheck && t.lang)) !== 'fr') throw new Error('correcteur d’orthographe absent des commentaires');
+    await rA.locator('.rcoms textarea').fill('Super début ! Tu peux agrandir un peu le visage ?');
+    await rA.getByRole('button', { name: 'Commenter' }).click();
+    await btnA.filter({ hasText: 'Commentaires (1)' }).waitFor();
+    /* Léa est prévenue par le badge de l'onglet Tâches et sur la carte de la tâche */
+    await B.locator('#tabbar a[href="#/taches"] .badge', { hasText: '1' }).waitFor({ timeout: 15000 });
+    await B.goto(BASE + '#/taches');
+    await B.locator('.taskcard .tc-coms').first().waitFor();
+    await shot(B, '09c-badge-commentaire-lea');
+    await B.getByText('Dessiner Pascale en colère').click();
+    const rB = B.locator('.msg.envoi').first();
+    await rB.locator('.com-t', { hasText: 'agrandir un peu le visage' }).waitFor({ timeout: 15000 });
+    await B.locator('#tabbar a[href="#/taches"] .badge').waitFor({ state: 'detached', timeout: 15000 });
+    await rB.locator('.rcoms textarea').fill('Oui, je m’en occupe ce soir.');
+    await rB.getByRole('button', { name: 'Commenter' }).click();
+    await rB.locator('.rc-btn', { hasText: 'Commentaires (2)' }).waitFor();
+    await btnA.filter({ hasText: 'Commentaires (2)' }).waitFor({ timeout: 15000 });
+    await rA.locator('.rcoms textarea').fill('Merci !');
+    await rA.getByRole('button', { name: 'Commenter' }).click();
+    await btnA.filter({ hasText: 'Commentaires (3)' }).waitFor();
+    await rB.locator('.rc-btn', { hasText: 'Commentaires (3)' }).waitFor({ timeout: 15000 });
+    if (await rA.locator('.rc-in').isHidden() || await rB.locator('.rc-in').isHidden()) throw new Error('la liste des commentaires se replie toute seule');
+    await B.waitForTimeout(400);
+    await rA.scrollIntoViewIfNeeded(); await shot(A, '09d-commentaires-admin');
+    await rB.locator('.rcoms').scrollIntoViewIfNeeded(); await shot(B, '09e-commentaires-lea');
+    /* au-delà de 2 commentaires : repliée par défaut ; le choix de chacun est gardé sur l'appareil */
+    await A.reload(); await A.waitForSelector('.taskhead h1');
+    await A.locator('.msg.envoi').first().locator('.rc-btn', { hasText: 'Commentaires (3)' }).waitFor({ timeout: 15000 });
+    if (!(await A.locator('.msg.envoi').first().locator('.rc-in').isHidden())) throw new Error('commentaires pas repliés au-delà de 2');
+    await A.locator('.msg.envoi').first().locator('.rc-btn').click();
+    if (await A.locator('.msg.envoi').first().locator('.rc-in').isHidden()) throw new Error('les commentaires ne se déplient pas');
+    await A.reload(); await A.waitForSelector('.taskhead h1');
+    await A.locator('.msg.envoi').first().locator('.rc-btn', { hasText: 'Commentaires (3)' }).waitFor({ timeout: 15000 });
+    if (await A.locator('.msg.envoi').first().locator('.rc-in').isHidden()) throw new Error('le choix « déplié » n’est pas gardé');
+    /* chacun supprime son commentaire */
+    if (await rB.locator('.com', { hasText: 'Super début' }).getByRole('button', { name: 'Supprimer ce commentaire' }).count()) throw new Error('Léa peut supprimer le commentaire de l’administrateur');
+    await rB.locator('.com', { hasText: 'je m’en occupe' }).getByRole('button', { name: 'Supprimer ce commentaire' }).click();
+    await B.locator('.modal').getByRole('button', { name: 'Supprimer' }).click();
+    await rB.locator('.rc-btn', { hasText: 'Commentaires (2)' }).waitFor({ timeout: 15000 });
+    await noModal(B);
+
     log('admin : vérifie et valide');
     await A.waitForSelector('.msg.envoi .ftile', { timeout: 20000 });
     await A.locator('.msg.envoi .ft-open').first().click();

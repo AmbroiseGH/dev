@@ -1,6 +1,6 @@
 /* Tâches : l'administrateur les crée et les confie ; chacun rend son travail (fichiers, texte, lien) ;
    l'administrateur valide ou demande des corrections. */
-import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList, can } from '../state.js';
+import { S, onState, groupeTache, etatDe, ETATS, nom, prenom, membresList, jeuxList, can, comsNonLus, luComs } from '../state.js';
 import { nouvelleIdee } from './idees.js';
 import { fmtDuree } from '../activite.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
@@ -46,7 +46,7 @@ function list(view, jeu0) {
           shown.length ? h('div.tasklist', shown.map(taskCard)) : (done ? null : h('p.muted.small', 'Rien ici.')));
       })) : empty('tasks', scope === 'mine' ? 'Aucune tâche pour toi' : 'Aucune tâche', S.admin ? 'Crée la première avec le bouton « Nouvelle tâche ».' : 'L’administrateur ne t’a encore rien confié.'));
   };
-  const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('jeux')) draw(); });
+  const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('jeux') || w.has('comsRendus') || w.has('lu')) draw(); });
   draw();
   return stop;
 }
@@ -55,7 +55,8 @@ function taskCard(t) {
   const d = dueInfo(t.echeance), g = groupeTache(t);
   const att = Object.keys(t.attendu || {});
   return h('a.taskcard' + (g === 'fini' ? '.done' : ''), { href: '#/taches/' + t.id },
-    h('div.tc-top', h('b.tc-t', t.titre), t.priorite === 'haute' ? h('span.pill.bad', ic('fire'), 'Prioritaire') : null),
+    h('div.tc-top', h('b.tc-t', t.titre), comsNonLus(t.id) ? h('span.pill.info.tc-coms', { title: 'Nouveaux commentaires sur les rendus' }, ic('chat'), String(comsNonLus(t.id))) : null,
+      t.priorite === 'haute' ? h('span.pill.bad', ic('fire'), 'Prioritaire') : null),
     h('div.tc-meta', jeuTag(t.jeu), d && g !== 'fini' ? h('span.due' + (d.late ? '.late' : ''), ic('clock'), d.late ? `en retard (${d.label})` : `pour ${d.label}`) : null,
       att.length ? h('span.att', att.map((a) => ic(ATTENDUS.find((x) => x[0] === a)?.[2] || 'file'))) : null),
     h('div.tc-who', Object.keys(t.pour || {}).map((u) => { const e = etatDe(t, u); return h('span.tw', { title: `${nom(u)} : ${ETATS[e][0]}` }, avatar(u, 'xs'), h('span.tw-n', prenom(u)), h('i.sd.' + e)); })));
@@ -64,12 +65,23 @@ function taskCard(t) {
 /* ---------- une tâche ---------- */
 function detail(view, tid) {
   /* le formulaire de rendu est gardé d'un affichage à l'autre : texte, fichiers choisis et envoi en cours ne sont pas perdus */
-  let rendus = null, stopR = null, comp = null, compKey = '';
+  let rendus = null, stopR = null, comp = null, compKey = '', coms = {}, comsCharges = false, stopC = null;
+  /* commentaires sous les rendus : un bloc par rendu, gardé lui aussi (texte en cours d'écriture, liste dépliée ou non) */
+  const blocs = new Map();
+  const bloc = (rid) => { if (!blocs.has(rid)) blocs.set(rid, blocComs(tid, rid)); const b = blocs.get(rid); b.maj(coms[rid], comsCharges); return b; };
+  const marquerLu = () => {
+    const dernier = Math.max(0, ...Object.values(coms).flatMap((R) => Object.values(R || {})).filter((c) => c?.par !== S.uid).map((c) => c.t || 0));
+    if (dernier > luComs(tid) && document.visibilityState === 'visible') put(`dev/lu/${S.uid}/cr-${tid}`, TS()).catch(() => {});
+  };
+  const onVis = () => marquerLu();
   const startRendus = () => {
     const t = S.taches?.[tid];
     const may = S.admin || !!t?.pour?.[S.uid];
-    if (may && !stopR) stopR = watch('dev/rendus/' + tid, (v) => { rendus = v || {}; draw(); });
-    if (!may && stopR) { stopR(); stopR = null; rendus = null; }
+    if (may && !stopR) {
+      stopR = watch('dev/rendus/' + tid, (v) => { rendus = v || {}; draw(); });
+      stopC = watch('dev/comsRendus/' + tid, (v) => { coms = v || {}; comsCharges = true; draw(); marquerLu(); });
+    }
+    if (!may && stopR) { stopR(); stopR = null; stopC?.(); stopC = null; rendus = null; coms = {}; comsCharges = false; }
   };
   const draw = () => {
     const t = S.taches?.[tid];
@@ -84,6 +96,8 @@ function detail(view, tid) {
       comp.__state(myState);
       compEl = comp;
     } else comp = null;
+    /* garder le curseur dans la zone où l'on écrit pendant que la page se redessine (nouveau commentaire, nouveau rendu…) */
+    const actif = document.activeElement, sel = actif?.tagName === 'TEXTAREA' ? [actif.selectionStart, actif.selectionEnd] : null;
     fill(view, 
       back('#/taches', 'Tâches'),
       h('header.taskhead', h('div', h('h1', t.titre), h('div.tc-meta', jeuTag(t.jeu), pill(g === 'fini' ? 'Terminée' : g === 'rendu' ? 'À vérifier' : g === 'a_revoir' ? 'À revoir' : 'En cours', g === 'fini' ? 'good' : g === 'rendu' ? 'warn' : g === 'a_revoir' ? 'bad' : 'info'),
@@ -98,7 +112,7 @@ function detail(view, tid) {
           card('Consignes', t.texte ? h('div.prose', { html: md(t.texte) }) : h('p.muted', 'Pas de consigne écrite.'),
             att.length ? h('div.attendu', h('span.lab', 'À rendre :'), att.map((a) => { const x = ATTENDUS.find((y) => y[0] === a); return h('span.chip.static', ic(x?.[2] || 'file'), x?.[1] || a); })) : null,
             t.pj ? [h('h3.sub-t', 'Fichiers de référence'), fileList(t.pj)] : null),
-          rendus !== null ? card('Rendus et retours', thread(rendus, tid)) : null,
+          rendus !== null ? card('Rendus et retours', thread(rendus, tid, bloc)) : null,
           compEl,
           !mine && !S.admin ? h('p.muted.small', 'Les rendus de cette tâche sont visibles par l’administrateur et les personnes à qui elle est confiée.') : null),
         h('aside.taskside', card('Confiée à', pour.length ? h('div.rows', pour.map((u) => {
@@ -109,13 +123,16 @@ function detail(view, tid) {
         })) : h('p.muted', 'Personne pour l’instant.')),
           h('p.muted.small.creee', `Créée${t.par ? ' par ' + nom(t.par) : ''} ${ago(t.t)}${t.modif && t.modif - (t.t || 0) > 60000 ? ` · modifiée ${ago(t.modif)}` : ''}`,
             t.dureeCreation ? h('span.pill.plain.duree', { title: 'Temps passé à préparer cette tâche' }, ic('clock'), fmtDuree(t.dureeCreation)) : null))));
+    if (sel && actif.isConnected && document.activeElement !== actif) { actif.focus({ preventScroll: true }); actif.setSelectionRange(...sel); }
+    for (const rid of blocs.keys()) if (!rendus?.[rid]) blocs.delete(rid);
   };
   const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('majs')) { startRendus(); draw(); } });
+  document.addEventListener('visibilitychange', onVis);
   startRendus(); draw();
-  return () => { stop(); stopR?.(); };
+  return () => { stop(); stopR?.(); stopC?.(); document.removeEventListener('visibilitychange', onVis); };
 }
 
-function thread(rendus, tid) {
+function thread(rendus, tid, bloc) {
   const R = Object.entries(rendus || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.t || 0) - (b.t || 0));
   if (!R.length) return h('p.muted', 'Rien de rendu pour l’instant.');
   return h('div.thread', R.map((r) => r.type === 'avis'
@@ -126,7 +143,53 @@ function thread(rendus, tid) {
         (r.par === S.uid || S.admin) ? h('button.icon-btn.sm', { title: 'Supprimer ce rendu', 'aria-label': 'Supprimer ce rendu', onclick: () => removeRendu(tid, r) }, ic('trash')) : null)),
       r.idee ? ideeRendu(r) : r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null,
       r.lien ? h('a.msg-link', { href: r.lien, target: '_blank', rel: 'noopener noreferrer' }, ic('link'), r.lien) : null,
-      fileList(r.pj))));
+      fileList(r.pj),
+      bloc(r.id))));
+}
+
+/* Commentaires sous un rendu (dev/comsRendus/<tâche>/<rendu>) : un bouton « Commentaires (n) » déplie ou replie la liste.
+   Replié par défaut au-delà de 2 commentaires ; le choix de chacun est gardé sur l'appareil. La zone d'écriture est en bas. */
+const PLI_KEY = 'dev-coms-rendus';
+const plis = () => { try { return JSON.parse(localStorage.getItem(PLI_KEY) || '{}') || {}; } catch { return {}; } };
+function garderPli(rid, ouvert) {
+  const P = plis(); delete P[rid]; P[rid] = ouvert ? 1 : 0;
+  const k = Object.keys(P); for (const x of k.slice(0, Math.max(0, k.length - 300))) delete P[x]; // les 300 derniers choix suffisent
+  try { localStorage.setItem(PLI_KEY, JSON.stringify(P)); } catch { /* stockage plein ou interdit */ }
+}
+function blocComs(tid, rid) {
+  let L = [], ouvert = null;
+  const f = area({ rows: 1, maxlength: 2000, placeholder: 'Ton commentaire…', 'aria-label': 'Commenter ce rendu' });
+  const send = h('button.btn.primary.sm', { type: 'button', onclick: async () => {
+    const texte = f.value.trim(); if (!texte) return;
+    send.disabled = true; f.value = '';
+    try { await put(`dev/comsRendus/${tid}/${rid}/${newKey(`dev/comsRendus/${tid}/${rid}`)}`, { par: S.uid, texte, t: TS() }); }
+    catch (e) { f.value = texte; toast(frError(e), 'bad'); } finally { send.disabled = false; }
+  }, 'aria-label': 'Commenter', title: 'Commenter' }, ic('send'), h('span.rc-lab', 'Commenter'));
+  f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send.click(); });
+  const lab = h('span'), fl = h('span.rc-fl'), liste = h('div.com-list');
+  const btn = h('button.rc-btn', { type: 'button', onclick: () => { ouvert = !estOuvert(); garderPli(rid, ouvert); dessiner(); if (ouvert) f.focus({ preventScroll: true }); } }, ic('chat'), lab, fl);
+  const corps = h('div.rc-in', liste, h('div.com-new', f, send));
+  const el = h('div.rcoms', btn, corps);
+  /* déplié ou replié : décidé une fois, à l'arrivée des commentaires (le choix gardé, sinon replié au-delà de 2),
+     pour que la liste ne se replie pas toute seule quand un 3e commentaire arrive pendant qu'on lit */
+  const estOuvert = () => !!ouvert;
+  const dessiner = () => {
+    const o = estOuvert();
+    lab.textContent = `Commentaires (${L.length})`;
+    fill(fl, ic(o ? 'up' : 'down'));
+    btn.setAttribute('aria-expanded', String(o)); corps.hidden = !o;
+    fill(liste, ...L.map((c) => h('div.com', avatar(c.par, 'xs'), h('div.com-b', h('div.com-h', h('b', prenom(c.par)), h('small', ago(c.t)),
+      c.par === S.uid || S.admin ? h('button.icon-btn.sm', { type: 'button', title: 'Supprimer', 'aria-label': 'Supprimer ce commentaire', onclick: async () => {
+        if (await confirmBox('Supprimer ce commentaire ?', { ok: 'Supprimer', danger: true })) del(`dev/comsRendus/${tid}/${rid}/${c.cid}`).catch((e) => toast(frError(e), 'bad'));
+      } }, ic('trash')) : null),
+      h('div.com-t', { html: linkify(c.texte || '') })))));
+  };
+  el.maj = (v, charge) => {
+    L = Object.entries(v || {}).map(([cid, c]) => ({ cid, ...c })).sort((a, b) => (a.t || 0) - (b.t || 0));
+    if (ouvert === null && charge) { const P = plis(); ouvert = rid in P ? !!P[rid] : L.length <= 2; }
+    dessiner();
+  };
+  return el;
 }
 
 /* Temps passé : deux cases heures / minutes (jusqu'à 24 h, à la minute près ; 0 = pas précisé).
@@ -248,6 +311,7 @@ async function removeRendu(tid, r) {
   if (!(await confirmBox('Supprimer ce rendu et ses fichiers ?', { ok: 'Supprimer', danger: true }))) return;
   try {
     await del(`dev/rendus/${tid}/${r.id}`);
+    await del(`dev/comsRendus/${tid}/${r.id}`).catch(() => {});
     for (const fid of Object.keys(r.pj || {})) await del('dev/pj/' + fid).catch(() => {});
     toast('Rendu supprimé');
   } catch (e) { toast(frError(e), 'bad'); }
@@ -260,6 +324,7 @@ async function removeTask(tid) {
     const R = (await val('dev/rendus/' + tid)) || {};
     const files = [...Object.keys(t.pj || {}), ...Object.values(R).flatMap((r) => Object.keys(r.pj || {}))];
     for (const f of files) await del('dev/pj/' + f).catch(() => {});
+    await del('dev/comsRendus/' + tid).catch(() => {});
     await del('dev/rendus/' + tid); await del('dev/taches/' + tid);
     location.hash = '#/taches'; toast('Tâche supprimée');
   } catch (e) { toast(frError(e), 'bad'); }

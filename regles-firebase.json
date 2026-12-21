@@ -341,6 +341,32 @@
           }
         }
       },
+      "comsRendus": {
+        ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin')",
+        "$tid": {
+          ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists())",
+          ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') && !newData.exists()",
+          "$rid": {
+            ".write": "auth != null && !newData.exists() && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || (root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && !root.child('dev/rendus/' + $tid + '/' + $rid).exists()))",
+            "$cid": {
+              ".write": "auth != null && (((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') && !newData.exists()) || (((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists()) && ((!data.exists() && newData.child('par').val() === auth.uid && root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))))",
+              ".validate": "newData.hasChildren(['par', 'texte', 't'])",
+              "par": {
+                ".validate": "newData.isString() && newData.val().length <= 128"
+              },
+              "texte": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"
+              },
+              "t": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      },
       "pj": {
         "$fid": {
           ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid).exists())",

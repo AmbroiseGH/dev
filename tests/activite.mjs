@@ -24,4 +24,11 @@ const T = calculerSemaines({
 ok(T['2026-12-14'].e.temps === 135 && T['2026-12-14'].p.A.temps === 45 && T['2026-12-14'].p.M.temps === 90 && T['2026-12-14'].e.rendus === 1, 'temps de préparation des tâches (semaine en cours)');
 ok(T['2026-12-07'].e.temps === 20 && T['2026-12-07'].p.A.temps === 20 && T['2026-12-07'].e.rendus === 0, 'temps de préparation (semaine précédente, pas un rendu)');
 ok(Object.keys(T).length === 2, 'tâches trop anciennes ignorées');
+/* commentaires sous les rendus : comptés dans « commentaires », pour leur auteur, la semaine où ils sont écrits */
+const C = calculerSemaines({
+  idees: { i1: { par: 'L', t: now - 2 * J, coms: { k: { par: 'M', t: now } } } },
+  comsRendus: { t1: { r1: { a: { par: 'A', t: now, texte: 'Bravo' }, b: { par: 'M', t: now - J, texte: 'Merci' } }, r2: { c: { par: 'A', t: now - 7 * J, texte: 'Plus grand ?' } } }, t2: { r3: { d: { par: 'L', t: now - 70 * J, texte: 'Ancien' } } } }
+}, now);
+ok(C['2026-12-14'].e.coms === 3 && C['2026-12-14'].p.A.coms === 1 && C['2026-12-14'].p.M.coms === 2, 'commentaires des rendus (semaine en cours, avec ceux des idées)');
+ok(C['2026-12-07'].e.coms === 1 && C['2026-12-07'].p.A.coms === 1 && Object.keys(C).length === 2, 'commentaires des rendus (semaine précédente, trop anciens ignorés)');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);

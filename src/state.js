@@ -1,8 +1,16 @@
 /* L'état partagé de l'appli : qui est connecté, l'équipe, les jeux, les tâches… tenus à jour en direct par main.js. */
 export const S = {
   user: null, uid: '', admin: false, proprio: false, me: null, owner: null,
-  membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, votes: {}, activiteLocale: null
+  membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, votes: {}, activiteLocale: null,
+  comsRendus: {} // commentaires des rendus des tâches qui me sont confiées : <tâche> → <rendu> → <id> (badge de l'onglet Tâches)
 };
+/* Commentaires de rendus pas encore lus sur une tâche (écrits par d'autres après ma dernière visite : dev/lu/<moi>/cr-<tâche>). */
+export const luComs = (tid) => S.lu?.['cr-' + tid] || 0;
+export function comsNonLus(tid, coms = S.comsRendus?.[tid]) {
+  const lu = luComs(tid); let n = 0;
+  for (const R of Object.values(coms || {})) for (const c of Object.values(R || {})) if (c?.par && c.par !== S.uid && (c.t || 0) > lu) n++;
+  return n;
+}
 
 const subs = new Set();
 /* Une page s'abonne aux changements (re-dessin) ; renvoie la fonction de désabonnement. */

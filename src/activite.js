@@ -1,5 +1,5 @@
 /* Avancée de l'équipe, semaine par semaine (idée de Marvin : pas de classement ni de pourcentages).
-   Tirée de ce que l'appli garde déjà (rendus et leur temps passé, temps de préparation des tâches, validations, idées, commentaires, messages,
+   Tirée de ce que l'appli garde déjà (rendus et leur temps passé, temps de préparation des tâches, commentaires des idées et des rendus, validations, idées, commentaires, messages,
    mises à jour sorties), donc tout l'historique compte. Fonction pure, testée par tests/activite.mjs.
    L'administrateur la calcule (lui seul peut lire tous les rendus et tout le chat) et la range dans dev/activite. */
 export const NB_SEMAINES = 8;
@@ -14,7 +14,7 @@ export function lundi(t) {
 export const semainePrec = (cle, n = 1) => { const [y, m, d] = cle.split('-').map(Number); return lundi(new Date(y, m - 1, d - 7 * n, 12).getTime()); };
 const vide = () => ({ temps: 0, rendus: 0, valides: 0, idees: 0, coms: 0, messages: 0 });
 
-export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}, taches = {} } = {}, now = Date.now(), n = NB_SEMAINES) {
+export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}, taches = {}, comsRendus = {} } = {}, now = Date.now(), n = NB_SEMAINES) {
   const garde = new Set(Array.from({ length: n }, (_, i) => semainePrec(lundi(now), i)));
   const W = {};
   const sem = (t) => { const k = lundi(t); if (!garde.has(k)) return null; return (W[k] ||= { e: { ...vide(), majs: 0 }, p: {} }); };
@@ -35,6 +35,8 @@ export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}
     add(i.t, i.par, 'idees');
     for (const c of Object.values(i.coms || {})) if (c?.par) add(c.t, c.par, 'coms');
   }
+  /* commentaires sous les rendus : dev/comsRendus/<tâche>/<rendu>/<id> */
+  for (const T of Object.values(comsRendus || {})) for (const R of Object.values(T || {})) for (const c of Object.values(R || {})) if (c?.par) add(c.t, c.par, 'coms');
   for (const m of Object.values(chat || {})) if (m?.par) add(m.t, m.par, 'messages');
   for (const m of Object.values(majs || {})) if (m?.sortie && m.sortieLe) { const w = sem(m.sortieLe); if (w) w.e.majs += 1; }
   return W;

@@ -1,5 +1,17 @@
 [
   {
+    "n": 12,
+    "date": "2026-12-21",
+    "titre": "Commenter un rendu",
+    "points": [
+      "Sous chaque travail rendu dans une tâche, le bouton « Commentaires » permet d’en discuter et de donner ton avis.",
+      "Seules les personnes qui voient déjà les rendus de la tâche peuvent lire et écrire ces commentaires : l’administrateur et les personnes à qui la tâche est confiée.",
+      "Quand quelqu’un commente ton rendu ou une tâche qui t’est confiée, l’onglet Tâches l’affiche avec une pastille.",
+      "Au-delà de deux commentaires, la liste est repliée ; l’appli se souvient si tu préfères la garder ouverte."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 11,
     "date": "2026-12-20",
     "titre": "Les PDF s’ouvrent dans l’appli",
