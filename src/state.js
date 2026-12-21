@@ -2,6 +2,7 @@
 export const S = {
   user: null, uid: '', admin: false, proprio: false, me: null, owner: null,
   membres: {}, jeux: {}, taches: {}, majs: {}, demandes: {}, presence: {}, lu: {}, chat: {}, idees: {}, activite: {}, votes: {}, activiteLocale: null,
+  regles: {}, // nouveautés déjà permises par les règles en ligne (reactions), vérifiées par suiviRegles() dans main.js
   comsRendus: {} // commentaires des rendus des tâches qui me sont confiées : <tâche> → <rendu> → <id> (badge de l'onglet Tâches)
 };
 /* Commentaires de rendus pas encore lus sur une tâche (écrits par d'autres après ma dernière visite : dev/lu/<moi>/cr-<tâche>). */

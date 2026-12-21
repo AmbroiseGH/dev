@@ -151,6 +151,11 @@
       "owner": {
         ".read": "auth != null"
       },
+      "regles": {
+        "reactions": {
+          ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid).exists())"
+        }
+      },
       "config": {
         ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid).exists())",
         ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin')"
@@ -349,7 +354,7 @@
           "$rid": {
             ".write": "auth != null && !newData.exists() && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || (root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && !root.child('dev/rendus/' + $tid + '/' + $rid).exists()))",
             "$cid": {
-              ".write": "auth != null && (((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') && !newData.exists()) || (((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists()) && ((!data.exists() && newData.child('par').val() === auth.uid && root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))))",
+              ".write": "auth != null && (((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') && !newData.exists()) || (((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists()) && ((!data.exists() && newData.child('par').val() === auth.uid && !newData.child('reac').exists() && root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))))",
               ".validate": "newData.hasChildren(['par', 'texte', 't'])",
               "par": {
                 ".validate": "newData.isString() && newData.val().length <= 128"
@@ -360,9 +365,29 @@
               "t": {
                 ".validate": "newData.isNumber() && newData.val() <= now"
               },
+              "reac": {
+                "$uid": {
+                  ".write": "auth != null && auth.uid === $uid && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists())",
+                  ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu|bravo|ok|hmm|vu)$/)"
+                }
+              },
               "$other": {
                 ".validate": false
               }
+            }
+          }
+        }
+      },
+      "reacRendus": {
+        ".read": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin')",
+        "$tid": {
+          ".read": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists())",
+          ".write": "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') && !newData.exists()",
+          "$rid": {
+            ".write": "auth != null && !newData.exists() && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || (root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && !root.child('dev/rendus/' + $tid + '/' + $rid).exists()))",
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists()) && (!newData.exists() || root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi')",
+              ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu|bravo|ok|hmm|vu)$/)"
             }
           }
         }
@@ -453,7 +478,7 @@
           },
           "coms": {
             "$cid": {
-              ".write": "auth != null && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid) || (!newData.exists() && data.child('par').val() === auth.uid))",
+              ".write": "auth != null && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && !newData.child('reac').exists()) || (!newData.exists() && data.child('par').val() === auth.uid))",
               ".validate": "newData.hasChildren(['par', 'texte', 't'])",
               "par": {
                 ".validate": "newData.isString() && newData.val().length <= 128"
@@ -463,6 +488,12 @@
               },
               "t": {
                 ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "reac": {
+                "$uid": {
+                  ".write": "auth != null && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true) && auth.uid === $uid",
+                  ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu|bravo|ok|hmm|vu)$/)"
+                }
               },
               "$other": {
                 ".validate": false
@@ -518,7 +549,7 @@
           "reac": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && ((root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/role').val() === 'admin') || root.child('dev/membres/' + auth.uid + '/perm/chat').val() === true)",
-              ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu|bravo|ok|hmm|vu)$/)"
             }
           },
           "t": {

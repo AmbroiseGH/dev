@@ -1,5 +1,17 @@
 [
   {
+    "n": 14,
+    "date": "2026-12-21",
+    "titre": "Réagis d’un emoji, partout",
+    "points": [
+      "Les réactions du chat arrivent sur les rendus des tâches, sur les commentaires sous les rendus et sur les commentaires des idées et bugs.",
+      "Quatre nouvelles réactions, aussi dans le chat : 👏 ✅ 🤔 👀, en plus de 👍 👎 ❤️ 😂 😢 🔥.",
+      "Une réaction par personne : touche la même pour la retirer, une autre pour la changer.",
+      "Pour voir qui a réagi : passe la souris sur l’emoji, ou garde le doigt appuyé dessus."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 13,
     "date": "2026-12-21",
     "titre": "Mêmes filtres partout, archives et mon temps de travail",

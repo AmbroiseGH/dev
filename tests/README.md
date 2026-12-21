@@ -14,11 +14,14 @@ npx firebase emulators:start --only auth,database --project demo-ifmkgames
 # 2. l'appli
 python3 -m http.server 8090 --bind 127.0.0.1
 
-# 3. les règles : 232 vérifications d'accès (compte par compte)
+# 3. les règles : 290 vérifications d'accès (compte par compte)
 node tests/rules.mjs
 
 # 4. le parcours complet dans un navigateur : l'administrateur (ordinateur) et une collaboratrice (iPhone)
 node tests/e2e.cjs [dossier des captures]
+
+# 5. les réactions emoji, avec les anciennes règles puis les nouvelles (remet la base à zéro : pas en même temps que les autres)
+node tests/reactions.cjs [dossier des captures]
 ```
 Le parcours remet la base à zéro, la remplit avec `tests/fake.py`, puis crée les comptes, accepte la collaboratrice, écrit des objectifs, confie une tâche (avec des PDF de référence : miniatures, aperçu page par page et zoom sur ordinateur et téléphone, PDF protégé et PDF abîmé), rend une image, la valide, vérifie qu’elle est verrouillée (plus de rendu ni de modification, commentaires possibles), la rouvre, l’archive et la retrouve avec la barre de filtres (aussi sur téléphone), lit « Mon temps de travail », sort puis archive une mise à jour, envoie une idée et un bug avec capture, discute dans le chat, lance un vote d’équipe (vote, mot, clôture), ouvre les statistiques, les retours, le trombinoscope et les demandes sur les données, retire un accès et vérifie qu’il disparaît. Il finit par « OK », ou par « ÉCHEC » avec une capture `echec-*.png`. FILES (par défaut /tmp/devwork) doit contenir `pascale.png`, `capture.png` et `notes.txt` ; les PDF de test sont dans `tests/pdf/` (1 page, 35 pages, protégé par le mot de passe « secret », abîmé).
 

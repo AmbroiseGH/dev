@@ -684,22 +684,31 @@ button.more { border: 0; background: none; padding: 0; cursor: pointer; color: v
 #composer .form-foot { flex-wrap: wrap; }
 @media (max-width: 860px) { #composer .form-foot > .btn { flex: 1 1 100%; justify-content: center; } }
 
-/* Réactions du chat */
+/* Réactions emoji : chat, rendus, commentaires (reactions() dans pages/common.js) */
 .creacts { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
 .cmsg.mine .creacts { justify-content: flex-end; }
-.creac { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); cursor: pointer; font-size: 14px; color: var(--ink); }
+.creac { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); cursor: pointer; font-size: 14px; color: var(--ink); }
 .creac b { font-size: 12px; font-weight: 700; color: var(--ink2); }
 .creac.on { border-color: var(--brand); background: var(--brand-soft); }
 .creac.on b { color: var(--brand-text); }
 .cadd { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 99px; background: transparent; color: var(--ink3); cursor: pointer; opacity: 0; transition: opacity .15s; }
 .cadd .ic { width: 17px; height: 17px; }
-.cmsg:hover .cadd, .cadd[aria-expanded=true], .creacts:has(.creac) .cadd { opacity: 1; }
+.cmsg:hover .cadd, .cadd:focus-visible, .cadd[aria-expanded=true], .creacts:has(.creac) .cadd { opacity: 1; }
 .cpick { position: absolute; bottom: 30px; left: 0; z-index: 5; display: flex; gap: 2px; padding: 5px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,.16); }
 .cmsg.mine .cpick { left: auto; right: 0; }
 .cpick button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: transparent; font-size: 22px; cursor: pointer; line-height: 1; transition: transform .1s; }
 .cpick button:hover { transform: scale(1.18); background: var(--soft); }
 .cpick button.on { background: var(--brand-soft); }
+.cpick.bas { bottom: auto; top: 30px; }
+.cpick.cqui { align-items: center; gap: 7px; width: max-content; max-width: 260px; padding: 7px 13px; border-radius: 14px; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.cqui span { font-size: 18px; }
 @media (hover: none) { .cadd { opacity: .55; } }
+/* hors du chat : le bouton pour réagir se voit toujours */
+.creacts.fixe { margin-top: 8px; }
+.creacts.fixe .cadd { opacity: 1; }
+.com-b .creacts.fixe { margin-top: 5px; }
+/* téléphone : les dix réactions sur deux lignes de cinq (six dans le chat avec les anciennes règles : une ligne) */
+@media (max-width: 860px) { .cpick:has(button:nth-child(7)) { display: grid; grid-template-columns: repeat(5, 42px); border-radius: 18px; } .cpick:has(button:nth-child(7)) button { width: 42px; height: 42px; } }
 
 /* ---------- votes d'équipe (onglet Équipe) ---------- */
 .votes { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }

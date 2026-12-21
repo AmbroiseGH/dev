@@ -1,7 +1,7 @@
 /* Morceaux d'interface partagés par les pages. */
-import { S, nom, colorOf, initials, online, categorie, categoriesList } from '../state.js';
-import { h, ic, select, seg, toast } from '../ui.js';
-import { patch, TS, frError } from '../fb.js';
+import { S, nom, prenom, colorOf, initials, online, categorie, categoriesList } from '../state.js';
+import { h, ic, select, seg, toast, fill } from '../ui.js';
+import { put, patch, TS, frError } from '../fb.js';
 
 export function avatar(uid, size = '') {
   return h('span.av' + (size ? '.' + size : ''), { style: { background: colorOf(uid) }, title: nom(uid), 'aria-hidden': 'true' },
@@ -68,4 +68,60 @@ export const verrouille = (x, clos) => !!clos || !!x?.archive;
 export function cadenas(x) {
   const t = x?.archive ? (S.admin ? 'Archivé : désarchive-le pour le modifier' : 'Archivé') : S.admin ? 'Clôturé : rouvre-le pour le modifier' : 'Clôturé';
   return h('span.pill.plain.cadenas', { title: S.admin ? t : t + ' : plus de modification possible' }, ic('lock'), t);
+}
+
+/* ---------- réactions emoji ----------
+   Partout pareilles : chat, rendus, commentaires des rendus et des idées. Une par personne ; toucher la même la retire, une autre la remplace ;
+   survol (souris) ou appui long (doigt) pour voir qui l'a mise. Rangées dans <chemin>/<uid> = clé ; les clés sont vérifiées par les règles (REACTION). */
+export const REACTIONS = [['up', '👍', 'Pouce en l’air'], ['down', '👎', 'Pouce vers le bas'], ['coeur', '❤️', 'Cœur'], ['rire', '😂', 'Mort de rire'], ['pleure', '😢', 'Triste'], ['feu', '🔥', 'Feu'],
+  ['bravo', '👏', 'Bravo'], ['ok', '✅', 'C’est bon'], ['hmm', '🤔', 'À réfléchir'], ['vu', '👀', 'Vu']];
+const NB_ANCIENNES = 6; // les six du chat, seules acceptées par les anciennes règles
+/* La seule bulle ouverte de la page : le choix d'une réaction, ou (qui = clé) les personnes qui ont mis celle-là.
+   Gardée ici et non dans l'élément, qui est recréé à chaque nouveauté de la page. */
+let ouverte = null, appuiLong = false, minuteur = 0;
+const redessiner = (chemin) => document.querySelectorAll('.creacts').forEach((el) => { if (el.dataset.r === chemin) el.dessiner(); });
+function ouvrir(o) { const avant = ouverte?.chemin; ouverte = o; if (avant && avant !== o?.chemin) redessiner(avant); if (o) redessiner(o.chemin); }
+{
+  /* en « capture », avant le bouton touché : le clic qui suit un appui long ne compte pas, et un clic ailleurs ferme la bulle */
+  document.addEventListener('pointerdown', () => { appuiLong = false; }, true);
+  for (const fin of ['pointerup', 'pointercancel']) document.addEventListener(fin, () => clearTimeout(minuteur), true); // sur la page : le bouton a pu être redessiné entre-temps
+  document.addEventListener('click', (e) => {
+    if (appuiLong) { appuiLong = false; e.preventDefault(); e.stopPropagation(); return; }
+    if (ouverte && e.target.closest?.('.creacts')?.dataset.r !== ouverte.chemin) ouvrir(null);
+  }, true);
+}
+/* La bulle s'ouvre au-dessus ; elle passe en dessous ou se décale si elle sortait de la fenêtre, de la liste du chat ou de l'écran. */
+function placer(b) {
+  if (!b.isConnected) return;
+  const cadre = b.closest('.modal-body, .chat-list')?.getBoundingClientRect() || { top: 60, left: 0, right: document.documentElement.clientWidth };
+  const r = b.getBoundingClientRect();
+  if (r.top < cadre.top) b.classList.add('bas');
+  const dx = r.left < cadre.left + 6 ? cadre.left + 6 - r.left : r.right > cadre.right - 6 ? cadre.right - 6 - r.right : 0;
+  if (dx) b.style.transform = `translateX(${Math.round(dx)}px)`;
+}
+/* chemin : où ranger les réactions ; reac : { <uid>: clé } ; quoi : pour les lecteurs d'écran (« ce message ») ; chat : marchait déjà avec les anciennes règles.
+   Tant que les nouvelles règles ne sont pas en ligne (S.regles.reactions), rien ne s'affiche hors du chat, qui garde ses six réactions. */
+export function reactions(chemin, reac, { quoi = 'cet élément', chat = false } = {}) {
+  if (!S.regles.reactions && !chat) return null;
+  const R0 = reac || {}, moi = R0[S.uid], choix = S.regles.reactions ? REACTIONS : REACTIONS.slice(0, NB_ANCIENNES);
+  const reagir = (k) => { ouvrir(null); put(`${chemin}/${S.uid}`, moi === k ? null : k).catch((e) => toast(frError(e), 'bad')); };
+  const n = {}; for (const [u, k] of Object.entries(R0)) (n[k] ||= []).push(u);
+  const noms = (k) => n[k].map((u) => (u === S.uid ? 'moi' : prenom(u))).join(', ');
+  const el = h('div.creacts' + (chat ? '' : '.fixe'), { dataset: { r: chemin } });
+  el.dessiner = () => {
+    const o = ouverte?.chemin === chemin ? ouverte : null, qui = o?.qui && n[o.qui] ? REACTIONS.find(([k]) => k === o.qui) : null;
+    const puces = REACTIONS.filter(([k]) => n[k]).map(([k, e]) => h('button.creac' + (moi === k ? '.on' : ''), {
+      type: 'button', title: noms(k), 'aria-label': `${e} ${n[k].length} : ${noms(k)}`, 'aria-pressed': moi === k ? 'true' : 'false', onclick: () => reagir(k),
+      onpointerdown: (e) => { clearTimeout(minuteur); if (e.pointerType !== 'mouse') minuteur = setTimeout(() => { appuiLong = true; ouvrir({ chemin, qui: k }); }, 450); },
+      onpointerleave: () => clearTimeout(minuteur),
+      oncontextmenu: (e) => { if (appuiLong || e.pointerType === 'touch') e.preventDefault(); }
+    }, h('span', e), h('b', String(n[k].length))));
+    const plus = h('button.cadd', { type: 'button', title: 'Réagir', 'aria-label': `Réagir à ${quoi}`, 'aria-expanded': o && !o.qui ? 'true' : 'false', onclick: () => ouvrir(o && !o.qui ? null : { chemin }) }, ic('smile'));
+    const bulle = qui ? h('div.cpick.cqui', { role: 'status' }, h('span', qui[1]), noms(o.qui))
+      : o && !o.qui ? h('div.cpick', { role: 'menu' }, choix.map(([k, e, l]) => h('button' + (moi === k ? '.on' : ''), { type: 'button', title: l, 'aria-label': l, role: 'menuitem', onclick: () => reagir(k) }, e))) : null;
+    fill(el, puces, plus, bulle);
+    if (bulle) { if (el.isConnected) placer(bulle); else requestAnimationFrame(() => placer(bulle)); }
+  };
+  el.dessiner();
+  return el;
 }

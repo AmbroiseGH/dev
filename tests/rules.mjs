@@ -152,7 +152,42 @@ await expect('A supprime le commentaire de B', true, a.del('dev/comsRendus/t1/r1
 await expect('A n’écrit pas un commentaire au nom de B', false, a.put('dev/comsRendus/t1/r1/k6', CR(B)));
 await expect('B ne lit pas tous les commentaires', false, b.get('dev/comsRendus'));
 await expect('A lit tous les commentaires (avancée de l’équipe)', true, a.get('dev/comsRendus'));
+/* réactions sur les rendus (dev/reacRendus, à part des rendus) et sur leurs commentaires : les personnes de la tâche et les administrateurs */
+const RR = (u, rid = 'r1', tid = 't1') => `dev/reacRendus/${tid}/${rid}/${u.uid}`, RC = (u) => `dev/comsRendus/t1/r1/k2/reac/${u.uid}`;
+await expect('un membre voit que les nouvelles règles sont en ligne', true, c.get('dev/regles/reactions'));
+await expect('un compte hors de l’équipe ne lit pas ce repère', false, d.get('dev/regles/reactions'));
+await expect('personne n’écrit ce repère', false, a.put('dev/regles/reactions', true));
+for (const k of ['up', 'down', 'coeur', 'rire', 'pleure', 'feu', 'bravo', 'ok', 'hmm', 'vu']) await expect(`B réagit « ${k} » à un rendu`, true, b.put(RR(B), k));
+await expect('A réagit au rendu de B', true, a.put(RR(A), 'bravo'));
+await expect('réaction inconnue refusée (rendu)', false, b.put(RR(B), 'caca'));
+await expect('B lit les réactions de sa tâche', true, b.get('dev/reacRendus/t1'));
+await expect('B ne lit pas les réactions de la tâche de C', false, b.get('dev/reacRendus/t2'));
+await expect('B ne lit pas toutes les réactions', false, b.get('dev/reacRendus'));
+await expect('C (hors de la tâche) ne lit pas les réactions', false, c.get('dev/reacRendus/t1'));
+await expect('C (hors de la tâche) ne réagit pas à un rendu', false, c.put(RR(C), 'up'));
+await expect('un compte hors de l’équipe ne réagit pas à un rendu', false, d.put(RR(D), 'up'));
+await expect('B ne réagit pas au nom de A (rendu)', false, b.put(RR(A), 'down'));
+await expect('B ne retire pas la réaction de A', false, b.del(RR(A)));
+await expect('pas de réaction sur un avis', false, b.put(RR(B, 'r5'), 'up'));
+await expect('pas de réaction sur un rendu qui n’existe pas', false, b.put(RR(B, 'rx'), 'up'));
+await expect('B ne vide pas les réactions d’un rendu encore là', false, b.del('dev/reacRendus/t1/r1'));
+await expect('B retire sa réaction (rendu)', true, b.del(RR(B)));
+await expect('B réagit à un commentaire sous un rendu', true, b.put(RC(B), 'hmm'));
+await expect('B change sa réaction (commentaire)', true, b.put(RC(B), 'vu'));
+await expect('A réagit à un commentaire sous un rendu', true, a.put(RC(A), 'ok'));
+await expect('réaction inconnue refusée (commentaire)', false, b.put(RC(B), 'caca'));
+await expect('C (hors de la tâche) ne réagit pas à un commentaire', false, c.put(RC(C), 'up'));
+await expect('B ne réagit pas au nom de A (commentaire)', false, b.put(RC(A), 'up'));
+await expect('B ne retire pas la réaction de A (commentaire)', false, b.del(RC(A)));
+await expect('réaction sur un commentaire inexistant refusée', false, b.put(`dev/comsRendus/t1/r1/kx/reac/${B.uid}`, 'up'));
+await expect('commentaire créé avec des réactions refusé (rendu)', false, b.put('dev/comsRendus/t1/r1/k7', { ...CR(B), reac: { [A.uid]: 'up' } }));
+await expect('B retire sa réaction (commentaire)', true, b.del(RC(B)));
 await expect('B supprime son rendu', true, b.del('dev/rendus/t1/r1'));
+await expect('C (hors de la tâche) n’efface pas les réactions restantes', false, c.del('dev/reacRendus/t1/r1'));
+await expect('rendu supprimé : B efface ses réactions restantes', true, b.del('dev/reacRendus/t1/r1'));
+await expect('B réagit à la fiche idée rendue', true, b.put(RR(B, 'ri'), 'feu'));
+await expect('B n’efface pas toutes les réactions de la tâche', false, b.del('dev/reacRendus/t1'));
+await expect('A efface les réactions d’une tâche supprimée', true, a.del('dev/reacRendus/t1'));
 await expect('rendu supprimé : B efface ses commentaires restants', true, b.del('dev/comsRendus/t1/r1'));
 await expect('B ne supprime pas l’avis de A', false, b.del('dev/rendus/t1/r5'));
 
@@ -177,6 +212,7 @@ await expect('réaction inconnue refusée', false, c.put(`dev/chat/m9/reac/${C.u
 await expect('C ne réagit pas au nom de B', false, c.put(`dev/chat/m9/reac/${B.uid}`, 'up'));
 await expect('réaction sur un message inexistant refusée', false, c.put(`dev/chat/zz404/reac/${C.uid}`, 'up'));
 await expect('message créé avec des réactions refusé', false, b.put('dev/chat/m10', { par: B.uid, texte: 'X', t: TS, reac: { [C.uid]: 'up' } }));
+for (const k of ['bravo', 'ok', 'hmm', 'vu']) await expect(`C réagit « ${k} » dans le chat`, true, c.put(`dev/chat/m9/reac/${C.uid}`, k));
 await expect('C retire sa réaction', true, c.del(`dev/chat/m9/reac/${C.uid}`));
 
 /* points d'activité */
@@ -204,6 +240,18 @@ await expect('C commente l’idée', true, c.put('dev/idees/i1/coms/k1', { par: 
 await expect('C ne commente pas au nom de B', false, c.put('dev/idees/i1/coms/k2', { par: B.uid, texte: 'X', t: TS }));
 await expect('B ne supprime pas le commentaire de C', false, b.del('dev/idees/i1/coms/k1'));
 await expect('commentaire vide refusé', false, c.put('dev/idees/i1/coms/k3', { par: C.uid, texte: '', t: TS }));
+await expect('B réagit au commentaire de C', true, b.put(`dev/idees/i1/coms/k1/reac/${B.uid}`, 'bravo'));
+await expect('B change sa réaction (idée)', true, b.put(`dev/idees/i1/coms/k1/reac/${B.uid}`, 'coeur'));
+await expect('C réagit à son propre commentaire', true, c.put(`dev/idees/i1/coms/k1/reac/${C.uid}`, 'vu'));
+await expect('réaction inconnue refusée (idée)', false, b.put(`dev/idees/i1/coms/k1/reac/${B.uid}`, 'caca'));
+await expect('B ne réagit pas au nom de C (idée)', false, b.put(`dev/idees/i1/coms/k1/reac/${C.uid}`, 'up'));
+await expect('un compte hors de l’équipe ne réagit pas (idée)', false, d.put(`dev/idees/i1/coms/k1/reac/${D.uid}`, 'up'));
+await expect('réaction sur un commentaire d’idée inexistant refusée', false, b.put(`dev/idees/i1/coms/kx/reac/${B.uid}`, 'up'));
+await expect('commentaire d’idée créé avec des réactions refusé', false, c.put('dev/idees/i1/coms/k4', { par: C.uid, texte: 'X', t: TS, reac: { [B.uid]: 'up' } }));
+await expect('B retire sa réaction (idée)', true, b.del(`dev/idees/i1/coms/k1/reac/${B.uid}`));
+await expect('A retire à B les idées', true, a.put(`dev/membres/${B.uid}/perm/idees`, false));
+await expect('sans la permission des idées, B ne réagit plus', false, b.put(`dev/idees/i1/coms/k1/reac/${B.uid}`, 'up'));
+await expect('A rend à B les idées', true, a.put(`dev/membres/${B.uid}/perm/idees`, true));
 await expect('C supprime son commentaire', true, c.del('dev/idees/i1/coms/k1'));
 await expect('idée créée avec des « ? » refusée', false, b.put('dev/idees/i4', { type: 'idee', titre: 'X', par: B.uid, t: TS, statut: 'nouveau', flous: { [C.uid]: true } }));
 await expect('C ne change pas l’état', false, c.put('dev/idees/i1/statut', 'fait'));
