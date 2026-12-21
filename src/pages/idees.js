@@ -1,6 +1,6 @@
 /* Idées et bugs de l'équipe : chacun propose ou signale (avec des captures), tout le monde peut soutenir,
    l'administrateur répond et change l'état. */
-import { S, onState, can, nom, prenom, jeuxList, etatDe } from '../state.js';
+import { S, onState, can, nom, prenom, jeuxList, etatDe, groupeTache } from '../state.js';
 import { put, patch, del, newKey, TS, frError } from '../fb.js';
 import { h, ic, linkify, modal, confirmBox, toast, field, input, area, select, chips, empty, pill, ago, fill } from '../ui.js';
 import { head, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
@@ -122,8 +122,8 @@ function commentaires(id) {
     can('idees') ? h('div.com-new', f, send) : null];
 }
 
-/* Tâches auxquelles je peux répondre par une fiche idée : confiées à moi, pas terminées ni validées. */
-const mesTaches = () => Object.entries(S.taches || {}).filter(([, t]) => t.pour?.[S.uid] && !t.fini && etatDe(t, S.uid) !== 'valide').map(([id, t]) => [id, t.titre]);
+/* Tâches auxquelles je peux répondre par une fiche idée : confiées à moi, pas clôturées (terminées, archivées) ni validées. */
+const mesTaches = () => Object.entries(S.taches || {}).filter(([, t]) => t.pour?.[S.uid] && !t.fini && !t.archive && groupeTache(t) !== 'fini' && etatDe(t, S.uid) !== 'valide').map(([id, t]) => [id, t.titre]);
 
 /* Ouvert aussi depuis une tâche (« Rendre une fiche idée ») : la fiche y apparaît alors comme rendu. */
 export function nouvelleIdee({ tache = '', type = 'idee' } = {}) { edit(null, type, tache); }

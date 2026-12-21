@@ -195,6 +195,8 @@ select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmln
 .filtres .seg { flex-wrap: nowrap; flex: none; }
 .filtres select { flex: none; }
 .filtres .f-droite { margin-left: auto; flex: none; }
+/* verrouillage d'un élément clôturé */
+.pill.cadenas { white-space: normal; }
 .tabsbar { justify-content: space-between; }
 .rows { display: flex; flex-direction: column; }
 .row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none !important; flex-wrap: wrap; }

@@ -59,3 +59,12 @@ export function boutonArchive(path, x, clos, { petit = false } = {}) {
     } catch (e) { toast(frError(e), 'bad'); }
   } }, ic('archive'), arch ? 'Désarchiver' : 'Archiver');
 }
+
+/* Verrouillage : un élément clôturé (tâche terminée, mise à jour sortie) ou archivé ne se modifie plus dans l'appli
+   tant qu'on ne change pas son statut. Les boutons de modification sont masqués ; ce cadenas l'indique.
+   (Le même blocage dans les règles de la base viendra avec une prochaine PR.) */
+export const verrouille = (x, clos) => !!clos || !!x?.archive;
+export function cadenas(x) {
+  const t = x?.archive ? (S.admin ? 'Archivé : désarchive-le pour le modifier' : 'Archivé') : S.admin ? 'Clôturé : rouvre-le pour le modifier' : 'Clôturé';
+  return h('span.pill.plain.cadenas', { title: S.admin ? t : t + ' : plus de modification possible' }, ic('lock'), t);
+}
