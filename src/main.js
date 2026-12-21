@@ -1,7 +1,7 @@
 /* Démarrage : connexion, choix de l'écran (connexion, première ouverture, attente de validation, appli), navigation. */
 import { READY, EMU, SECRET_KEY } from './config.js';
 import { onAuth, loginGoogle, loginMail, signupMail, resetMail, logout, val, put, watch, presence, putWithSecret, frError, TS, newKey, limitToLast, providerOf } from './fb.js';
-import { S, emit, onState, can, groupeTache, etatDe } from './state.js';
+import { S, emit, onState, can, groupeTache, etatDe, comsNonLus } from './state.js';
 import { h, ic, $, $$, toast, clear, field, input, fill, modal } from './ui.js';
 import { icon, GOOGLE } from './icons.js';
 import { SEED_JEUX, SEED_MAJ } from './seed.js';
@@ -189,7 +189,7 @@ function enterApp() {
   keep('dev/lu/' + S.uid, 'lu');
   keep('dev/activite', 'activite');
   keep('dev/votes', 'votes');
-  appStops.push(presence(S.uid));
+  appStops.push(presence(S.uid), suiviComs());
   suivi();
   syncCond();
   buildShell();
@@ -219,11 +219,11 @@ function suivi() {
   else if (!S.admin && suiviStop) { suiviStop(); suiviStop = null; }
 }
 function suiviActivite() {
-  let rendus = null, chatAll = null, timer = 0, dernier = '';
+  let rendus = null, chatAll = null, coms = null, timer = 0, dernier = '';
   const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
   const go = () => { clearTimeout(timer); timer = setTimeout(async () => {
-    if (!rendus || !chatAll) return;
-    const A = calculerSemaines({ rendus, idees: S.idees, chat: chatAll, majs: S.majs, taches: S.taches });
+    if (!rendus || !chatAll || !coms) return;
+    const A = calculerSemaines({ rendus, idees: S.idees, chat: chatAll, majs: S.majs, taches: S.taches, comsRendus: coms });
     S.activiteLocale = A; emit('activite');
     const j = stable(A);
     const stocke = stable(Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t')));
@@ -234,12 +234,25 @@ function suiviActivite() {
   const stops = [
     watch('dev/rendus', (v) => { rendus = v || {}; go(); }),
     watch('dev/chat', (v) => { chatAll = v || {}; go(); }),
+    watch('dev/comsRendus', (v) => { coms = v || {}; go(); }),
     onState((w) => { if (w.has('idees') || w.has('majs') || w.has('taches')) go(); })
   ];
   const heure = setInterval(go, 3600e3); // la semaine change le lundi
   return () => { clearTimeout(timer); clearInterval(heure); stops.forEach((f) => f()); };
 }
 /* Écoutes qui dépendent des permissions (elles peuvent changer pendant que l'appli est ouverte). */
+/* Commentaires des rendus sur les tâches qui me sont confiées (et donc sur mes rendus) : pour le badge de l'onglet Tâches. */
+function suiviComs() {
+  const W = new Map();
+  const sync = () => {
+    const want = new Set(Object.entries(S.taches || {}).filter(([, t]) => t.pour?.[S.uid]).map(([id]) => id));
+    for (const [id, stop] of W) if (!want.has(id)) { stop(); W.delete(id); delete S.comsRendus[id]; emit('comsRendus'); }
+    for (const id of want) if (!W.has(id)) W.set(id, watch('dev/comsRendus/' + id, (v) => { S.comsRendus[id] = v || {}; emit('comsRendus'); }));
+  };
+  const off = onState((w) => { if (w.has('taches') || w.has('me')) sync(); });
+  sync();
+  return () => { off(); W.forEach((stop) => stop()); W.clear(); S.comsRendus = {}; };
+}
 function syncCond() {
   const want = { demandes: S.admin, chat: can('chat'), idees: can('idees') };
   for (const [k, on] of Object.entries(want)) {
@@ -276,7 +289,8 @@ function badges() {
   const unread = Object.values(S.chat || {}).filter((m) => m.t > luChat && m.par !== S.uid).length;
   const pending = S.admin ? Object.entries(S.demandes || {}).filter(([u, d]) => !d.refus && !S.membres[u]).length : 0;
   const newIdeas = S.admin ? Object.values(S.idees || {}).filter((i) => i.statut === 'nouveau' && i.t > (S.lu?.idees || 0)).length : 0;
-  return { taches: S.admin ? toCheck : mine, chat: unread, equipe: pending + votesEnAttente(), idees: newIdeas };
+  const coms = Object.keys(S.comsRendus || {}).reduce((n, tid) => n + comsNonLus(tid), 0); // nouveaux commentaires sur mes tâches
+  return { taches: (S.admin ? toCheck : mine) + coms, chat: unread, equipe: pending + votesEnAttente(), idees: newIdeas };
 }
 function drawNav() {
   if (!inApp) return;
@@ -298,7 +312,7 @@ function openMore(keys) {
   const close = () => { sheet.classList.add('out'); setTimeout(() => sheet.remove(), 180); };
   document.body.append(sheet);
 }
-onState((what) => { if (inApp && [...what].some((w) => ['taches', 'chat', 'lu', 'demandes', 'membres', 'me', 'idees', 'presence', 'votes'].includes(w))) drawNav(); });
+onState((what) => { if (inApp && [...what].some((w) => ['taches', 'chat', 'lu', 'demandes', 'membres', 'me', 'idees', 'presence', 'votes', 'comsRendus'].includes(w))) drawNav(); });
 
 /* ---------- navigation par l'adresse (#/page/…) ---------- */
 function route() {

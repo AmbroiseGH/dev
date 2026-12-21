@@ -10,6 +10,9 @@ ADMIN = "auth != null && root.child('dev/owner').val() === auth.uid"
 MEMBER = "auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid).exists())"
 def PERM(p): return f"auth != null && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/perm/{p}').val() === true)"
 NOW = "newData.isNumber() && newData.val() <= now"
+# personnes qui voient les rendus d'une tâche : les administrateurs et celles à qui elle est confiée
+DANS_TACHE_SEUL = "root.child('dev/owner').val() === auth.uid || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists()"
+DANS_TACHE = "auth != null && (" + DANS_TACHE_SEUL + ")"
 # Administrateurs : le propriétaire (dev/owner) et les membres de rôle « admin » qu'il a nommés.
 # Seul le propriétaire nomme ou retire un administrateur ; un administrateur nommé gère les autres membres.
 # (écrit « auth.uid === root… » pour ne pas être élargi par CO_ADMIN plus bas)
@@ -119,6 +122,26 @@ dev = {
           "$other": {".validate": False}
         }},
         "$other": {".validate": False}
+      }
+    }
+  },
+  # Commentaires sous les rendus (envoi) : lus et écrits par les administrateurs et les personnes à qui la tâche est confiée.
+  # Chacun supprime les siens, un administrateur n'importe lequel ; quand un rendu est supprimé, ses commentaires peuvent l'être aussi.
+  "comsRendus": {
+    ".read": ADMIN,
+    "$tid": {
+      ".read": DANS_TACHE,
+      ".write": ADMIN + " && !newData.exists()",
+      "$rid": {
+        ".write": "auth != null && !newData.exists() && (root.child('dev/owner').val() === auth.uid || (root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && !root.child('dev/rendus/' + $tid + '/' + $rid).exists()))",
+        "$cid": {
+          ".write": "auth != null && ((root.child('dev/owner').val() === auth.uid && !newData.exists()) || ((" + DANS_TACHE_SEUL + ") && ((!data.exists() && newData.child('par').val() === auth.uid && root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))))",
+          ".validate": "newData.hasChildren(['par', 'texte', 't'])",
+          "par": {".validate": "newData.isString() && newData.val().length <= 128"},
+          "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"},
+          "t": {".validate": NOW},
+          "$other": {".validate": False}
+        }
       }
     }
   },

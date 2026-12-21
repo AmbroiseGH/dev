@@ -128,7 +128,32 @@ await expect('B lit les rendus de sa tâche', true, b.get('dev/rendus/t1'));
 await expect('C ne lit pas les rendus de la tâche de B', false, c.get('dev/rendus/t1'));
 await expect('B ne lit pas les rendus de la tâche de C', false, b.get('dev/rendus/t2'));
 await expect('A lit tous les rendus d’une tâche', true, a.get('dev/rendus/t2'));
+/* commentaires sous les rendus : les personnes de la tâche et les administrateurs */
+const CR = (u, texte = 'Joli travail') => ({ par: u.uid, texte, t: TS });
+await expect('B commente son rendu', true, b.put('dev/comsRendus/t1/r1/k1', CR(B)));
+await expect('A commente le rendu de B', true, a.put('dev/comsRendus/t1/r1/k2', CR(A, 'Bravo, un peu plus grand ?')));
+await expect('B commente la fiche idée rendue', true, b.put('dev/comsRendus/t1/ri/k3', CR(B)));
+await expect('B lit les commentaires de sa tâche', true, b.get('dev/comsRendus/t1'));
+await expect('C (hors de la tâche) ne lit pas les commentaires', false, c.get('dev/comsRendus/t1'));
+await expect('C (hors de la tâche) ne commente pas', false, c.put('dev/comsRendus/t1/r1/k4', CR(C)));
+await expect('un compte hors de l’équipe ne commente pas', false, d.put('dev/comsRendus/t1/r1/k4', CR(D)));
+await expect('B ne commente pas au nom de A', false, b.put('dev/comsRendus/t1/r1/k4', CR(A)));
+await expect('commentaire vide refusé', false, b.put('dev/comsRendus/t1/r1/k4', CR(B, '')));
+await expect('commentaire de plus de 2000 caractères refusé', false, b.put('dev/comsRendus/t1/r1/k4', CR(B, 'x'.repeat(2001))));
+await expect('champ inconnu refusé', false, b.put('dev/comsRendus/t1/r1/k4', { ...CR(B), note: 5 }));
+await expect('pas de commentaire sous un avis', false, b.put('dev/comsRendus/t1/r5/k4', CR(B)));
+await expect('pas de commentaire sous un rendu qui n’existe pas', false, b.put('dev/comsRendus/t1/rx/k4', CR(B)));
+await expect('B écrit un second commentaire', true, b.put('dev/comsRendus/t1/r1/k5', CR(B, 'à supprimer')));
+await expect('B ne réécrit pas un commentaire déjà envoyé', false, b.put('dev/comsRendus/t1/r1/k1', CR(B, 'Changé')));
+await expect('B ne supprime pas le commentaire de A', false, b.del('dev/comsRendus/t1/r1/k2'));
+await expect('B ne vide pas les commentaires d’un rendu encore là', false, b.del('dev/comsRendus/t1/r1'));
+await expect('B supprime son commentaire', true, b.del('dev/comsRendus/t1/r1/k5'));
+await expect('A supprime le commentaire de B', true, a.del('dev/comsRendus/t1/r1/k1'));
+await expect('A n’écrit pas un commentaire au nom de B', false, a.put('dev/comsRendus/t1/r1/k6', CR(B)));
+await expect('B ne lit pas tous les commentaires', false, b.get('dev/comsRendus'));
+await expect('A lit tous les commentaires (avancée de l’équipe)', true, a.get('dev/comsRendus'));
 await expect('B supprime son rendu', true, b.del('dev/rendus/t1/r1'));
+await expect('rendu supprimé : B efface ses commentaires restants', true, b.del('dev/comsRendus/t1/r1'));
 await expect('B ne supprime pas l’avis de A', false, b.del('dev/rendus/t1/r5'));
 
 /* fichiers */
@@ -247,6 +272,7 @@ await expect('C (administrateur) lit les demandes d’inscription', true, c.get(
 await expect('C (administrateur) lit les demandes sur les données', true, c.get('ret'));
 await expect('C (administrateur) passe B en invité', true, c.patch(`dev/membres/${B.uid}`, { role: 'invite' }));
 await expect('C (administrateur) ne nomme pas B administrateur', false, c.patch(`dev/membres/${B.uid}`, { role: 'admin' }));
+await expect('C (administrateur nommé) supprime un commentaire de B sous un rendu', true, c.del('dev/comsRendus/t1/ri/k3'));
 await expect('C (administrateur) ne touche pas au créateur', false, c.patch(`dev/membres/${A.uid}`, { role: 'invite' }));
 await expect('C ne prend pas la place du créateur', false, c.put('dev/owner', C.uid));
 await expect('A repasse B en collaboratrice', true, a.patch(`dev/membres/${B.uid}`, { role: 'collab' }));

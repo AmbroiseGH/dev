@@ -635,6 +635,18 @@ button.more { border: 0; background: none; padding: 0; cursor: pointer; color: v
 .com-t { overflow-wrap: anywhere; white-space: pre-wrap; margin-top: 2px; }
 .com-new { display: flex; gap: 8px; align-items: flex-end; }
 .com-new textarea { flex: 1; }
+/* commentaires sous un rendu (pages/taches.js) */
+.rcoms { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.rc-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ink2); font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; cursor: pointer; border-radius: 8px; }
+.rc-btn:hover { color: var(--ink); }
+.rc-btn .ic { width: 16px; height: 16px; }
+.rc-in { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.rc-in .com-list:empty { display: none; }
+.rcoms .com-new textarea { min-height: 40px; }
+.rcoms .com-b { background: var(--panel); }
+@media (max-width: 860px) { .rcoms .rc-lab { display: none; } .rcoms .com-new .btn { padding-left: 12px; padding-right: 12px; } }
+.tc-coms { gap: 4px; }
+.tc-coms .ic { width: 13px; height: 13px; }
 .idea-tache { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
 .idea-tache .ic, .idea-task .ic { width: 15px; height: 15px; }
 .idea-task { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--info); }
