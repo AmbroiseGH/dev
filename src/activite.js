@@ -13,6 +13,21 @@ export function lundi(t) {
 }
 export const semainePrec = (cle, n = 1) => { const [y, m, d] = cle.split('-').map(Number); return lundi(new Date(y, m - 1, d - 7 * n, 12).getTime()); };
 const vide = () => ({ temps: 0, rendus: 0, valides: 0, idees: 0, coms: 0, messages: 0 });
+/* Types de temps de travail (minutes) : le temps déclaré sur un rendu, celui passé à préparer une tâche.
+   D'autres viendront (mises à jour, R&D) : il suffira de les ajouter ici et de les compter dans ajouterTemps(). */
+export const TYPES_TEMPS = [['rendus', 'Travaux rendus'], ['prepa', 'Préparation de tâches'], ['maj', 'Mises à jour'], ['rd', 'R&D']];
+/* Chaque temps de travail, avec son type : f(t, uid, type, minutes). */
+function ajouterTemps({ rendus = {}, taches = {} }, f) {
+  for (const R of Object.values(rendus || {})) for (const r of Object.values(R || {})) if (r?.type === 'envoi' && r.t && typeof r.duree === 'number' && r.duree > 0) f(r.t, r.par, 'rendus', r.duree);
+  /* temps passé à préparer une tâche : compté pour son auteur, la semaine où il l'a créée */
+  for (const t of Object.values(taches || {})) if (t?.par && t.t && typeof t.dureeCreation === 'number' && t.dureeCreation > 0) f(t.t, t.par, 'prepa', t.dureeCreation);
+}
+/* Temps de travail cumulé depuis le début, par personne et par type : { <uid>: { rendus: min, prepa: min } }. */
+export function cumulTemps(data = {}) {
+  const C = {};
+  ajouterTemps(data, (t, uid, type, v) => { if (!uid) return; const c = (C[uid] ||= {}); c[type] = (c[type] || 0) + v; });
+  return C;
+}
 
 export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}, taches = {}, comsRendus = {} } = {}, now = Date.now(), n = NB_SEMAINES) {
   const garde = new Set(Array.from({ length: n }, (_, i) => semainePrec(lundi(now), i)));
@@ -25,11 +40,14 @@ export function calculerSemaines({ rendus = {}, idees = {}, chat = {}, majs = {}
   };
   for (const R of Object.values(rendus || {})) for (const r of Object.values(R || {})) {
     if (!r?.t) continue;
-    if (r.type === 'envoi') { add(r.t, r.par, 'rendus'); if (typeof r.duree === 'number' && r.duree > 0) add(r.t, r.par, 'temps', r.duree); }
+    if (r.type === 'envoi') add(r.t, r.par, 'rendus');
     else if (r.type === 'avis' && r.ok && r.pour) add(r.t, r.pour, 'valides');
   }
-  /* temps passé à préparer une tâche : compté pour son auteur, la semaine où il l'a créée */
-  for (const t of Object.values(taches || {})) if (t?.par && typeof t.dureeCreation === 'number' && t.dureeCreation > 0) add(t.t, t.par, 'temps', t.dureeCreation);
+  /* temps de travail : total de la semaine, et pour chacun le détail par type (parType) */
+  ajouterTemps({ rendus, taches }, (t, uid, type, v) => {
+    add(t, uid, 'temps', v);
+    const p = uid && sem(t)?.p[uid]; if (p) { const d = (p.parType ||= {}); d[type] = (d[type] || 0) + v; }
+  });
   for (const i of Object.values(idees || {})) {
     if (!i) continue;
     add(i.t, i.par, 'idees');

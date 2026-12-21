@@ -20,7 +20,7 @@ node tests/rules.mjs
 # 4. le parcours complet dans un navigateur : l'administrateur (ordinateur) et une collaboratrice (iPhone)
 node tests/e2e.cjs [dossier des captures]
 ```
-Le parcours remet la base à zéro, la remplit avec `tests/fake.py`, puis crée les comptes, accepte la collaboratrice, écrit des objectifs, confie une tâche (avec des PDF de référence : miniatures, aperçu page par page et zoom sur ordinateur et téléphone, PDF protégé et PDF abîmé), rend une image, la valide, envoie une idée et un bug avec capture, discute dans le chat, lance un vote d’équipe (vote, mot, clôture), ouvre les statistiques, les retours, le trombinoscope et les demandes sur les données, retire un accès et vérifie qu’il disparaît. Il finit par « OK », ou par « ÉCHEC » avec une capture `echec-*.png`. FILES (par défaut /tmp/devwork) doit contenir `pascale.png`, `capture.png` et `notes.txt` ; les PDF de test sont dans `tests/pdf/` (1 page, 35 pages, protégé par le mot de passe « secret », abîmé).
+Le parcours remet la base à zéro, la remplit avec `tests/fake.py`, puis crée les comptes, accepte la collaboratrice, écrit des objectifs, confie une tâche (avec des PDF de référence : miniatures, aperçu page par page et zoom sur ordinateur et téléphone, PDF protégé et PDF abîmé), rend une image, la valide, vérifie qu’elle est verrouillée (plus de rendu ni de modification, commentaires possibles), la rouvre, l’archive et la retrouve avec la barre de filtres (aussi sur téléphone), lit « Mon temps de travail », sort puis archive une mise à jour, envoie une idée et un bug avec capture, discute dans le chat, lance un vote d’équipe (vote, mot, clôture), ouvre les statistiques, les retours, le trombinoscope et les demandes sur les données, retire un accès et vérifie qu’il disparaît. Il finit par « OK », ou par « ÉCHEC » avec une capture `echec-*.png`. FILES (par défaut /tmp/devwork) doit contenir `pascale.png`, `capture.png` et `notes.txt` ; les PDF de test sont dans `tests/pdf/` (1 page, 35 pages, protégé par le mot de passe « secret », abîmé).
 
 ## Mails des tâches
 `node tests/mails.mjs` : la logique du script `outils/mails-taches.gs` (attente de 5 minutes relancée à chaque ajout, un seul mail par personne, personne prévenu deux fois) et celle des mails de mise à jour (`nouveautes.json` bien formé, une seule annonce par nouveauté).
@@ -35,4 +35,4 @@ node tests/rules.mjs
 ```
 
 ## Avancée de l’équipe
-`node tests/activite.mjs` : le bilan par semaine (lundi au dimanche, totaux de l’équipe et de chacun, 8 dernières semaines).
+`node tests/activite.mjs` : le bilan par semaine (lundi au dimanche, totaux de l’équipe et de chacun, 8 dernières semaines), le temps par type et le total depuis le début.

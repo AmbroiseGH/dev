@@ -51,8 +51,13 @@ export const PALETTE = COLORS;
 export const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
 
 /* Jeux triés, et leur nom court. */
-export const jeuxList = () => Object.entries(S.jeux || {}).map(([id, j]) => ({ id, ...j })).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99) || String(a.nom).localeCompare(b.nom));
-export const jeuNom = (id) => S.jeux?.[id]?.nom || '';
+export const jeuxList = () => Object.entries(S.jeux || {}).filter(([id]) => id !== CAT_DEV.id).map(([id, j]) => ({ id, ...j })).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99) || String(a.nom).localeCompare(b.nom));
+/* Catégorie fixe « Appli admin » (le travail sur l'appli Dev elle-même) : pas de fiche dans la page Jeux ni de lien « Jouer »,
+   mais proposée partout où l'on choisit ou filtre un jeu (tâches, objectifs, idées et bugs). */
+export const CAT_DEV = { id: 'dev', nom: 'Appli admin', couleur: '#7c4dcc' };
+export const categoriesList = () => [...jeuxList(), CAT_DEV];
+export const categorie = (id) => (id === CAT_DEV.id ? CAT_DEV : id && S.jeux?.[id] ? { id, ...S.jeux[id] } : null);
+export const jeuNom = (id) => categorie(id)?.nom || '';
 export const membresList = () => Object.entries(S.membres || {}).map(([id, m]) => ({ id, ...m })).sort((a, b) => (b.role === 'admin') - (a.role === 'admin') || String(a.nom).localeCompare(b.nom, 'fr'));
 
 /* État d'une tâche pour une personne et pour l'ensemble. */
@@ -63,7 +68,8 @@ export const ETATS = {
 export const etatDe = (t, uid) => t?.suivi?.[uid]?.etat || 'a_faire';
 export function groupeTache(t) {
   const pour = Object.keys(t.pour || {});
-  if (t.fini || (pour.length && pour.every((u) => etatDe(t, u) === 'valide'))) return 'fini';
+  /* rouverte : un administrateur l'a rouverte pour la modifier ; le travail validé de chacun reste validé */
+  if (t.fini || (!t.rouverte && pour.length && pour.every((u) => etatDe(t, u) === 'valide'))) return 'fini';
   if (pour.some((u) => etatDe(t, u) === 'rendu')) return 'rendu';
   if (pour.some((u) => etatDe(t, u) === 'a_revoir')) return 'a_revoir';
   return 'ouvert';

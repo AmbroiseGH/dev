@@ -1,9 +1,9 @@
 /* Idées et bugs de l'équipe : chacun propose ou signale (avec des captures), tout le monde peut soutenir,
    l'administrateur répond et change l'état. */
-import { S, onState, can, nom, prenom, jeuxList, etatDe } from '../state.js';
+import { S, onState, can, nom, prenom, jeuxList, etatDe, groupeTache } from '../state.js';
 import { put, patch, del, newKey, TS, frError } from '../fb.js';
-import { h, ic, linkify, modal, confirmBox, toast, field, input, area, select, seg, chips, empty, pill, ago, fill } from '../ui.js';
-import { head, avatar, who, jeuTag, jeuSelect } from './common.js';
+import { h, ic, linkify, modal, confirmBox, toast, field, input, area, select, chips, empty, pill, ago, fill } from '../ui.js';
+import { head, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
 import { picker, uploadAll, fileList, progressBar } from '../files.js';
 import { nouveauVote } from './votes.js';
 
@@ -12,6 +12,8 @@ const ST = {
   bug: { nouveau: ['Nouveau', 'warn'], retenu: ['Confirmé', 'info'], en_cours: ['En cours', 'info'], fait: ['Corrigé', 'good'], refuse: ['Non retenu', 'plain'] }
 };
 const OPEN = ['nouveau', 'retenu', 'en_cours'];
+/* Le filtre « Archives » des idées attend les règles de la base qui permettront d'écrire archive / archiveLe sur une idée (prochaine PR). */
+const ARCHIVES_IDEES = false;
 const appareil = () => {
   const u = navigator.userAgent, os = /iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'autre';
   const br = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navigateur ?';
@@ -19,20 +21,22 @@ const appareil = () => {
 };
 
 export function render(view, [id]) {
-  let type = 'tout', etat = 'ouverts', tri = 'recent';
+  const f = filtres('idees', { type: 'tout', tri: 'recent' });
   const draw = () => {
-    const all = Object.entries(S.idees || {}).map(([k, i]) => ({ id: k, ...i }));
-    let L = all.filter((i) => (type === 'tout' || i.type === type) && (etat === 'ouverts' ? OPEN.includes(i.statut) : etat === 'faits' ? i.statut === 'fait' : i.statut === 'refuse'));
+    const { etat, type, tri, cat } = f.F;
+    /* terminé : idée réalisée, bug corrigé, ou pas retenu. « Archives » viendra avec les règles qui permettront d'archiver une idée. */
+    const dansEtat = (i) => selonEtat(etat, i, !OPEN.includes(i.statut));
+    const base = Object.entries(S.idees || {}).map(([k, i]) => ({ id: k, ...i })).filter((i) => (!cat || i.jeu === cat) && dansEtat(i));
+    const L = base.filter((i) => type === 'tout' || i.type === type);
     L.sort(tri === 'soutien' ? (a, b) => Object.keys(b.votes || {}).length - Object.keys(a.votes || {}).length || b.t - a.t : (a, b) => (b.t || 0) - (a.t || 0));
-    const n = (f) => all.filter(f).length;
-    fill(view, 
+    const n = (t) => base.filter((i) => t === 'tout' || i.type === t).length;
+    const fTri = select([['recent', 'Les plus récents'], ['soutien', 'Les plus soutenus']], tri, { 'aria-label': 'Trier' });
+    fTri.onchange = () => { f.set('tri', fTri.value); draw(); };
+    fill(view,
       head('Idées et bugs', 'Propose une idée pour nos jeux ou signale un problème : l’administrateur répond ici.',
         h('button.btn.ghost', { onclick: () => edit(null, 'bug') }, ic('bug'), 'Signaler un bug'), h('button.btn.primary', { onclick: () => edit(null, 'idee') }, ic('bulb'), 'Proposer une idée')),
-      h('div.toolbar',
-        seg([['tout', 'Tout', n((i) => OPEN.includes(i.statut))], ['idee', 'Idées', n((i) => i.type === 'idee' && OPEN.includes(i.statut))], ['bug', 'Bugs', n((i) => i.type === 'bug' && OPEN.includes(i.statut))]], type, (v) => { type = v; draw(); }),
-        (() => { const s = select([['ouverts', 'En cours'], ['faits', 'Réalisés ou corrigés'], ['refuses', 'Pas retenus']], etat); s.onchange = () => { etat = s.value; draw(); }; return s; })(),
-        (() => { const s = select([['recent', 'Les plus récents'], ['soutien', 'Les plus soutenus']], tri); s.onchange = () => { tri = s.value; draw(); }; return s; })()),
-      L.length ? h('div.ideas', L.map(ideaCard)) : empty(type === 'bug' ? 'bug' : 'bulb', 'Rien ici', etat === 'ouverts' ? 'Sois le premier à proposer une idée ou à signaler un bug.' : ''));
+      barreFiltres(f, { archives: ARCHIVES_IDEES, propre: { cle: 'type', options: [['tout', 'Tout', n('tout')], ['idee', 'Idées', n('idee')], ['bug', 'Bugs', n('bug')]] }, droite: fTri }, draw),
+      L.length ? h('div.ideas', L.map(ideaCard)) : empty(type === 'bug' ? 'bug' : 'bulb', 'Rien ici', etat === 'cours' ? 'Sois le premier à proposer une idée ou à signaler un bug.' : ''));
   };
   const stop = onState((w) => { if (w.has('idees') || w.has('membres') || w.has('jeux')) { draw(); if (id && S.idees?.[id] && !opened) { opened = true; open(id); } } });
   let opened = false;
@@ -118,8 +122,8 @@ function commentaires(id) {
     can('idees') ? h('div.com-new', f, send) : null];
 }
 
-/* Tâches auxquelles je peux répondre par une fiche idée : confiées à moi, pas terminées ni validées. */
-const mesTaches = () => Object.entries(S.taches || {}).filter(([, t]) => t.pour?.[S.uid] && !t.fini && etatDe(t, S.uid) !== 'valide').map(([id, t]) => [id, t.titre]);
+/* Tâches auxquelles je peux répondre par une fiche idée : confiées à moi, pas clôturées (terminées, archivées) ni validées. */
+const mesTaches = () => Object.entries(S.taches || {}).filter(([, t]) => t.pour?.[S.uid] && !t.fini && !t.archive && groupeTache(t) !== 'fini' && etatDe(t, S.uid) !== 'valide').map(([id, t]) => [id, t.titre]);
 
 /* Ouvert aussi depuis une tâche (« Rendre une fiche idée ») : la fiche y apparaît alors comme rendu. */
 export function nouvelleIdee({ tache = '', type = 'idee' } = {}) { edit(null, type, tache); }
@@ -130,7 +134,7 @@ function edit(id, type0, tache0 = '') {
   const fType = id ? null : chips([['idee', 'Une idée', 'bulb'], ['bug', 'Un bug', 'bug']], [type], { single: true });
   const fTitre = input({ value: i.titre, maxlength: 160 });
   const fTexte = area({ value: i.texte || '', rows: 5, maxlength: 6000 });
-  const fJeu = jeuSelect(i.jeu, 'Aucun jeu en particulier');
+  const fJeu = jeuSelect(i.jeu, 'Aucune catégorie en particulier');
   const fVer = select([['Version promo', 'Version promo'], ['Beta Environment', 'Beta Environment'], ['Autre', 'Autre']], i.version || 'Version promo');
   const fApp = input({ value: i.appareil || appareil(), maxlength: 200 });
   const pick = id ? null : picker({ accept: 'image/*', label: 'Ajouter des captures d’écran', max: 4 });
@@ -145,7 +149,7 @@ function edit(id, type0, tache0 = '') {
   };
   fType?.addEventListener('change', () => { type = fType.values()[0] || type; sync(); });
   sync();
-  modal({ title: id ? 'Modifier' : 'Proposer ou signaler', wide: true, body: h('div.form', fType ? h('div.field', h('span.lab', 'C’est…'), fType) : null, field('Titre', fTitre), field('Détails', fTexte), field('Jeu', fJeu), fTache ? field('Répond à une de mes tâches', fTache) : null, bugBox, pick ? h('div.field', h('span.lab', 'Captures'), pick.el) : null, bar), actions: [
+  modal({ title: id ? 'Modifier' : 'Proposer ou signaler', wide: true, body: h('div.form', fType ? h('div.field', h('span.lab', 'C’est…'), fType) : null, field('Titre', fTitre), field('Détails', fTexte), field('Catégorie', fJeu), fTache ? field('Répond à une de mes tâches', fTache) : null, bugBox, pick ? h('div.field', h('span.lab', 'Captures'), pick.el) : null, bar), actions: [
     { label: 'Annuler', kind: 'ghost' },
     { label: id ? 'Enregistrer' : 'Envoyer', kind: 'primary', onClick: async () => {
       const titre = fTitre.value.trim(); if (!titre) throw new Error('Donne un titre.');
