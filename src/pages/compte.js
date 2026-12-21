@@ -22,6 +22,7 @@ function monTemps() {
 }
 
 export function render(view) {
+  let temps = null;
   const draw = () => {
     const u = S.user, prov = providerOf(u);
     const fNom = input({ value: S.me?.nom || '', maxlength: 60 });
@@ -34,14 +35,18 @@ export function render(view) {
           try { await put(`dev/membres/${S.uid}/nom`, n); await patch(`dev/demandes/${S.uid}`, { nom: n }).catch(() => {}); toast('Nom enregistré', 'good'); } catch (e) { toast(frError(e), 'bad'); }
         } }, 'Enregistrer'))),
         card('Ma couleur', sw),
-        monTemps(),
+        temps = monTemps(),
         prov === 'password' ? card('Mot de passe', h('p.muted', 'Tu recevras un e-mail avec un lien pour en choisir un nouveau.'), h('button.btn.ghost', { onclick: async () => {
           try { await resetMail(u.email); toast('E-mail envoyé', 'good'); } catch (e) { toast(frError(e), 'bad'); }
         } }, ic('key'), 'Changer mon mot de passe')) : null,
         card('Installer l’appli', h('p.muted', 'Sur iPhone : bouton Partager de Safari, puis « Sur l’écran d’accueil ». Sur Android et sur ordinateur : menu du navigateur, puis « Installer l’application ».')),
         h('button.btn.danger-ghost.wide', { onclick: () => logout() }, ic('logout'), 'Se déconnecter')));
   };
-  const stop = onState((w) => { if (w.has('membres') || w.has('me') || w.has('activite')) draw(); });
+  const stop = onState((w) => {
+    if (w.has('membres') || w.has('me')) draw();
+    /* le bilan change souvent : ne redessiner que la carte du temps, pas le nom en cours d'écriture */
+    else if (w.has('activite') && temps?.isConnected) { const n = monTemps(); temps.replaceWith(n); temps = n; }
+  });
   draw();
   return stop;
 }

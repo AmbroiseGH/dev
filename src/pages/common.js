@@ -36,8 +36,9 @@ export function barreFiltres(f, { archives = true, propre = null, droite = null 
   const etats = ETATS_FILTRE.filter(([k]) => archives || k !== 'archives');
   if (!etats.some(([k]) => k === f.F.etat)) f.F.etat = 'cours';
   const cat = jeuSelect(f.F.cat);
-  if (cat.value !== f.F.cat) f.F.cat = cat.value; // catégorie disparue entre-temps
-  cat.onchange = () => { f.set('cat', cat.value); redraw(); };
+  /* catégorie choisie pas (encore) dans la liste : les jeux arrivent juste après l'ouverture de la page ; on la garde, sous son dernier nom connu */
+  if (f.F.cat && cat.value !== f.F.cat) { cat.append(h('option', { value: f.F.cat }, f.F.catNom || '…')); cat.value = f.F.cat; }
+  cat.onchange = () => { f.F.catNom = cat.selectedOptions[0]?.textContent || ''; f.set('cat', cat.value); redraw(); };
   const etat = seg(etats, f.F.etat, (v) => { f.set('etat', v); redraw(); });
   etat.setAttribute('aria-label', 'État');
   const choix = propre ? seg(propre.options, f.F[propre.cle], (v) => { f.set(propre.cle, v); redraw(); }) : null;

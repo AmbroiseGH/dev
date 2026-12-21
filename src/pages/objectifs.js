@@ -48,8 +48,9 @@ function majCard(m) {
     h('div.maj-h', h('div', h('h2', m.nom), h('div.tc-meta', jeuTag(m.jeu), m.sortie ? h('span.pill.good', ic('check'), 'Sortie') : d ? h('span.due' + (d.late ? '.late' : ''), ic('calendar'), `prévue ${d.label}`) : null,
       tasks.length ? h('a.tag.link', { href: '#/taches' }, ic('tasks'), plural(openTasks, 'tâche en cours', 'tâches en cours')) : null, verrou ? cadenas(m) : null)),
     S.admin ? h('div.pactions', boutonArchive('dev/majs/' + m.id, m, !!m.sortie, { petit: true }),
-      m.sortie && !m.archive ? h('button.btn.ghost.sm', { type: 'button', onclick: () => patch('dev/majs/' + m.id, { sortie: false, sortieLe: null }).then(() => toast('Remise en préparation : elle se modifie de nouveau', 'good')).catch((e) => toast(e.message, 'bad')) }, ic('refresh'), 'Remettre en préparation') : null,
-      !verrou ? h('button.icon-btn', { title: 'Modifier', 'aria-label': 'Modifier', onclick: () => editMaj(m.id) }, ic('edit')) : null) : null),
+      m.sortie && !m.archive ? h('button.btn.ghost.sm', { type: 'button', onclick: () => patch('dev/majs/' + m.id, { sortie: false }).then(() => toast('Remise en préparation : elle se modifie de nouveau', 'good')).catch((e) => toast(e.message, 'bad')) }, ic('refresh'), 'Remettre en préparation') : null,
+      !verrou ? h('button.icon-btn', { title: 'Modifier', 'aria-label': 'Modifier', onclick: () => editMaj(m.id) }, ic('edit'))
+        : h('button.icon-btn', { title: 'Supprimer', 'aria-label': 'Supprimer la mise à jour', onclick: () => supprimerMaj(m.id) }, ic('trash'))) : null),
     m.texte ? h('div.prose', { html: md(m.texte) }) : null,
     objs.length ? [h('div.progress.big', h('i', { style: { width: Math.round((100 * done) / objs.length) + '%' } })), h('p.muted.small', `${done} sur ${objs.length} objectif${objs.length > 1 ? 's' : ''} atteint${done > 1 ? 's' : ''}`)] : null,
     h('ul.objs', objs.map((o, i) => h('li.obj.' + (o.statut || 'prevu'),
@@ -71,6 +72,13 @@ function editObj(mid, o) {
   } }] });
 }
 
+/* Supprimer une mise à jour et ses objectifs (aussi quand elle est sortie ou archivée). Renvoie faux si l'on renonce. */
+async function supprimerMaj(id) {
+  const m = S.majs?.[id]; if (!m) return false;
+  if (!(await confirmBox(`Supprimer « ${m.nom} » et ses objectifs ?`, { ok: 'Supprimer', danger: true }))) return false;
+  try { await del('dev/majs/' + id); toast('Mise à jour supprimée'); return true; } catch (e) { toast(e.message, 'bad'); return false; }
+}
+
 function editMaj(id) {
   if (id && S.majs?.[id] && verrouille(S.majs[id], S.majs[id].sortie)) { toast('Mise à jour clôturée : remets-la en préparation pour la modifier.', 'bad'); return; }
   const m = id ? S.majs[id] : { nom: '', jeu: jeuxList()[0]?.id || '', texte: '', date: '' };
@@ -80,8 +88,9 @@ function editMaj(id) {
   const fTxt = area({ value: m.texte || '', rows: 5, maxlength: 6000, placeholder: 'L’idée générale de la mise à jour' });
   modal({ title: id ? 'Modifier la mise à jour' : 'Nouvelle mise à jour', body: h('div.form', field('Nom', fNom), h('div.form-2', field('Catégorie', fJeu), field('Sortie prévue', fDate)), field('Description', fTxt, 'Mise en forme : - liste, **gras**, [texte](https://lien).')), actions: [
     ...(id ? [
-      { label: 'Supprimer', kind: 'danger-ghost', icon: 'trash', onClick: async () => { if (!(await confirmBox(`Supprimer « ${m.nom} » et ses objectifs ?`, { ok: 'Supprimer', danger: true }))) return false; await del('dev/majs/' + id); toast('Mise à jour supprimée'); } },
-      { label: m.sortie ? 'Remettre en préparation' : 'Marquer comme sortie', kind: 'ghost', onClick: () => patch('dev/majs/' + id, m.sortie ? { sortie: false, sortieLe: null } : { sortie: true, sortieLe: TS() }) }] : []),
+      { label: 'Supprimer', kind: 'danger-ghost', icon: 'trash', onClick: async () => { if (!(await supprimerMaj(id))) return false; } },
+      /* sortie de nouveau après une remise en préparation : elle garde sa vraie date de sortie (l'avancée de l'équipe ne change pas de semaine) */
+      { label: m.sortie ? 'Remettre en préparation' : 'Marquer comme sortie', kind: 'ghost', onClick: () => patch('dev/majs/' + id, m.sortie ? { sortie: false } : { sortie: true, sortieLe: m.sortieLe || TS() }) }] : []),
     { label: 'Annuler', kind: 'ghost' },
     { label: 'Enregistrer', kind: 'primary', onClick: async () => {
       const nom = fNom.value.trim(); if (!nom) throw new Error('Donne un nom à la mise à jour.');

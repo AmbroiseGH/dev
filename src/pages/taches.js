@@ -119,7 +119,7 @@ function detail(view, tid) {
         S.admin ? h('div.pactions', boutonArchive('dev/taches/' + tid, t, g === 'fini'),
           !verrou ? h('button.btn.ghost', { onclick: () => editTask(tid) }, ic('edit'), 'Modifier') : null,
           t.archive ? null : g === 'fini' ? h('button.btn.ghost', { onclick: () => rouvrir(t, tid) }, ic('refresh'), 'Rouvrir la tâche')
-            : h('button.btn.ghost', { onclick: async () => { await patch('dev/taches/' + tid, { fini: true }); toast('Tâche terminée', 'good'); } }, ic('check'), 'Terminer'),
+            : h('button.btn.ghost', { onclick: async () => { await patch('dev/taches/' + tid, { fini: true, rouverte: null }); toast('Tâche terminée', 'good'); } }, ic('check'), 'Terminer'),
           h('button.icon-btn', { title: 'Supprimer', 'aria-label': 'Supprimer la tâche', onclick: () => removeTask(tid) }, ic('trash'))) : null),
       h('div.taskcols',
         h('div.taskmain',
@@ -315,7 +315,7 @@ function review(t, tid, uid, ok) {
       await put(`dev/rendus/${tid}/${newKey('dev/rendus/' + tid)}`, r);
       await put(`dev/taches/${tid}/suivi/${uid}`, { etat: ok ? 'valide' : 'a_revoir', t: TS() });
       const nt = S.taches[tid];
-      if (ok && nt && Object.keys(nt.pour || {}).every((u) => u === uid || etatDe(nt, u) === 'valide')) await patch('dev/taches/' + tid, { fini: true });
+      if (ok && nt && Object.keys(nt.pour || {}).every((u) => u === uid || etatDe(nt, u) === 'valide')) await patch('dev/taches/' + tid, { fini: true, rouverte: null });
       toast(ok ? 'Travail validé' : 'Demande envoyée', 'good');
     } }
   ] });
@@ -345,11 +345,10 @@ async function removeTask(tid) {
 }
 
 /* Création ou modification d'une tâche (administrateur). */
-/* Rouvrir une tâche terminée : elle repasse en cours (le travail validé de chacun redevient « en cours »), et se modifie de nouveau. */
+/* Rouvrir une tâche terminée : elle repasse en cours et se modifie de nouveau ; le travail déjà validé de chacun le reste
+   (« Demander des corrections » reste possible). « Terminer » la clôture de nouveau. */
 async function rouvrir(t, tid) {
-  const maj = { fini: false };
-  for (const u of Object.keys(t.pour || {})) if (etatDe(t, u) === 'valide') maj['suivi/' + u] = { etat: 'en_cours', t: TS() };
-  try { await patch('dev/taches/' + tid, maj); toast('Tâche rouverte : elle se modifie de nouveau', 'good'); } catch (e) { toast(frError(e), 'bad'); }
+  try { await patch('dev/taches/' + tid, { fini: false, rouverte: true }); toast('Tâche rouverte : elle se modifie de nouveau', 'good'); } catch (e) { toast(frError(e), 'bad'); }
 }
 
 export function editTask(tid, preset = {}) {

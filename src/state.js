@@ -68,7 +68,8 @@ export const ETATS = {
 export const etatDe = (t, uid) => t?.suivi?.[uid]?.etat || 'a_faire';
 export function groupeTache(t) {
   const pour = Object.keys(t.pour || {});
-  if (t.fini || (pour.length && pour.every((u) => etatDe(t, u) === 'valide'))) return 'fini';
+  /* rouverte : un administrateur l'a rouverte pour la modifier ; le travail validé de chacun reste validé */
+  if (t.fini || (!t.rouverte && pour.length && pour.every((u) => etatDe(t, u) === 'valide'))) return 'fini';
   if (pour.some((u) => etatDe(t, u) === 'rendu')) return 'rendu';
   if (pour.some((u) => etatDe(t, u) === 'a_revoir')) return 'a_revoir';
   return 'ouvert';

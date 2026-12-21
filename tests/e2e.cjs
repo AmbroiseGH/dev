@@ -282,6 +282,7 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await A.getByRole('button', { name: 'Rouvrir la tâche' }).click();
     await A.locator('.taskhead').getByRole('button', { name: 'Modifier', exact: true }).waitFor();
     if (await A.locator('.taskhead .cadenas').count()) throw new Error('cadenas encore là après « Rouvrir la tâche »');
+    await A.locator('.taskside .row', { hasText: 'Validé' }).getByRole('button', { name: 'Demander des corrections' }).waitFor(); // le travail validé le reste
     await B.locator('#composer').waitFor({ timeout: 15000 }); // Léa peut de nouveau rendre
     await A.locator('.taskhead').getByRole('button', { name: 'Terminer' }).click();
     await A.locator('.taskhead .cadenas').waitFor();
@@ -300,6 +301,13 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await A.reload(); await A.locator('.toolbar.filtres .seg button.on', { hasText: 'Archives' }).waitFor(); // filtre retenu pendant la session
     await A.locator('.taskcard', { hasText: 'Dessiner Pascale en colère' }).waitFor();
     await shot(A, '11d-taches-archives');
+    /* la catégorie choisie reste choisie après un rechargement (les jeux arrivent après le premier affichage) */
+    await A.locator('.toolbar.filtres select').selectOption('coc');
+    await A.locator('.taskcard', { hasText: 'Dessiner Pascale en colère' }).waitFor();
+    await A.reload(); await A.locator('.taskcard', { hasText: 'Dessiner Pascale en colère' }).waitFor();
+    if ((await A.locator('.toolbar.filtres select').inputValue()) !== 'coc') throw new Error('catégorie choisie perdue au rechargement');
+    await A.goto(BASE + '#/taches/jeu/coc'); await A.reload(); await A.locator('.taskcard').first().waitFor();
+    if ((await A.locator('.toolbar.filtres select').inputValue()) !== 'coc') throw new Error('lien #/taches/jeu/<jeu> sans effet');
     await A.locator('.toolbar.filtres select').selectOption('dev');
     if (await A.locator('.taskcard').count()) throw new Error('filtre de catégorie « Appli admin » sans effet');
     await A.locator('.toolbar.filtres select').selectOption('');
@@ -316,6 +324,15 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await B.locator('.card', { hasText: 'Mon temps de travail' }).scrollIntoViewIfNeeded();
     await shot(B, '11f-profil-temps-lea');
 
+    log('admin : le bilan qui se met à jour n’efface pas le nom en cours d’écriture');
+    await A.goto(BASE + '#/compte');
+    await A.locator('.card', { hasText: 'Mon temps de travail' }).waitFor();
+    const fNomA = A.locator('.card', { hasText: 'Mon nom dans l’équipe' }).locator('input');
+    await fNomA.fill('Ambroise en train d’écrire');
+    await A.evaluate(async () => { (await import('/src/state.js')).emit('activite'); });
+    await A.waitForTimeout(300);
+    if ((await fNomA.inputValue()) !== 'Ambroise en train d’écrire') throw new Error('le nom en cours d’écriture est effacé quand le bilan change');
+
     log('admin : mise à jour sortie, verrouillée et archivée');
     await A.goto(BASE + '#/objectifs');
     await A.getByRole('heading', { name: 'Mise à jour de Noël' }).waitFor();
@@ -326,6 +343,7 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     const maj = A.locator('.maj', { hasText: 'Mise à jour de Noël' });
     await maj.locator('.cadenas').waitFor();
     if (await maj.getByRole('button', { name: 'Modifier' }).count() || await maj.locator('button.ob-st').count() || await maj.getByPlaceholder('Ajouter un objectif, puis Entrée').count()) throw new Error('une mise à jour sortie se modifie encore');
+    if (!(await maj.getByRole('button', { name: 'Supprimer la mise à jour' }).count())) throw new Error('impossible de supprimer une mise à jour sortie');
     await shot(A, '11g-maj-sortie');
     await maj.getByRole('button', { name: 'Archiver' }).click();
     await A.locator('.toolbar.filtres').getByRole('tab', { name: 'Archives' }).click();
@@ -337,6 +355,9 @@ const shot = (p, name) => p.screenshot({ path: path.join(OUT, name + '.png') });
     await A.locator('.toolbar.filtres').getByRole('tab', { name: 'En cours' }).click();
     await maj.locator('button.ob-st').first().waitFor();
     if (await maj.locator('.cadenas').count()) throw new Error('mise à jour remise en préparation encore verrouillée');
+    const majs = await (await fetch(`${DB}/dev/majs.json?ns=${NS}`, { headers: { Authorization: 'Bearer owner' } })).json();
+    const noel = Object.values(majs || {}).find((x) => x.nom === 'Mise à jour de Noël');
+    if (!noel || noel.sortie || typeof noel.sortieLe !== 'number') throw new Error('la date de sortie n’est pas gardée à la remise en préparation');
 
     log('léa : idée et bug avec capture');
     await B.goto(BASE + '#/idees');
