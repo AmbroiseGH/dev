@@ -17,7 +17,7 @@ export function render(view) {
     const fSel = jeuSelect(jeu); fSel.onchange = () => { jeu = fSel.value; draw(); };
     fill(view, 
       head('Objectifs des mises à jour', 'Ce que chaque mise à jour doit apporter, et où on en est.', S.admin ? h('button.btn.primary', { onclick: () => editMaj() }, ic('plus'), 'Nouvelle mise à jour') : null),
-      jeuxList().length > 1 ? h('div.toolbar', fSel) : null,
+      h('div.toolbar', fSel),
       now.length ? h('div.majs', now.map(majCard)) : empty('flag', 'Aucune mise à jour en préparation', S.admin ? 'Crée-en une et écris ses objectifs : toute l’équipe les verra.' : 'L’administrateur n’a pas encore écrit de mise à jour.'),
       old.length ? h('section.group', h('h2.group-t', 'Sorties', h('span.n', String(old.length)), h('button.link', { onclick: () => { showOld = !showOld; draw(); } }, showOld ? 'masquer' : 'afficher')), showOld ? h('div.majs', old.map(majCard)) : null) : null);
   };
@@ -70,10 +70,10 @@ function editObj(mid, o) {
 function editMaj(id) {
   const m = id ? S.majs[id] : { nom: '', jeu: jeuxList()[0]?.id || '', texte: '', date: '' };
   const fNom = input({ value: m.nom, maxlength: 80, placeholder: 'Ex. : Mise à jour de Noël' });
-  const fJeu = jeuSelect(m.jeu, 'Aucun jeu');
+  const fJeu = jeuSelect(m.jeu, 'Aucune catégorie');
   const fDate = input({ type: 'date', value: m.date || '' });
   const fTxt = area({ value: m.texte || '', rows: 5, maxlength: 6000, placeholder: 'L’idée générale de la mise à jour' });
-  modal({ title: id ? 'Modifier la mise à jour' : 'Nouvelle mise à jour', body: h('div.form', field('Nom', fNom), h('div.form-2', field('Jeu', fJeu), field('Sortie prévue', fDate)), field('Description', fTxt, 'Mise en forme : - liste, **gras**, [texte](https://lien).')), actions: [
+  modal({ title: id ? 'Modifier la mise à jour' : 'Nouvelle mise à jour', body: h('div.form', field('Nom', fNom), h('div.form-2', field('Catégorie', fJeu), field('Sortie prévue', fDate)), field('Description', fTxt, 'Mise en forme : - liste, **gras**, [texte](https://lien).')), actions: [
     ...(id ? [
       { label: 'Supprimer', kind: 'danger-ghost', icon: 'trash', onClick: async () => { if (!(await confirmBox(`Supprimer « ${m.nom} » et ses objectifs ?`, { ok: 'Supprimer', danger: true }))) return false; await del('dev/majs/' + id); toast('Mise à jour supprimée'); } },
       { label: m.sortie ? 'Remettre en préparation' : 'Marquer comme sortie', kind: 'ghost', onClick: () => patch('dev/majs/' + id, m.sortie ? { sortie: false, sortieLe: null } : { sortie: true, sortieLe: TS() }) }] : []),

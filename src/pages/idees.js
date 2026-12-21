@@ -130,7 +130,7 @@ function edit(id, type0, tache0 = '') {
   const fType = id ? null : chips([['idee', 'Une idée', 'bulb'], ['bug', 'Un bug', 'bug']], [type], { single: true });
   const fTitre = input({ value: i.titre, maxlength: 160 });
   const fTexte = area({ value: i.texte || '', rows: 5, maxlength: 6000 });
-  const fJeu = jeuSelect(i.jeu, 'Aucun jeu en particulier');
+  const fJeu = jeuSelect(i.jeu, 'Aucune catégorie en particulier');
   const fVer = select([['Version promo', 'Version promo'], ['Beta Environment', 'Beta Environment'], ['Autre', 'Autre']], i.version || 'Version promo');
   const fApp = input({ value: i.appareil || appareil(), maxlength: 200 });
   const pick = id ? null : picker({ accept: 'image/*', label: 'Ajouter des captures d’écran', max: 4 });
@@ -145,7 +145,7 @@ function edit(id, type0, tache0 = '') {
   };
   fType?.addEventListener('change', () => { type = fType.values()[0] || type; sync(); });
   sync();
-  modal({ title: id ? 'Modifier' : 'Proposer ou signaler', wide: true, body: h('div.form', fType ? h('div.field', h('span.lab', 'C’est…'), fType) : null, field('Titre', fTitre), field('Détails', fTexte), field('Jeu', fJeu), fTache ? field('Répond à une de mes tâches', fTache) : null, bugBox, pick ? h('div.field', h('span.lab', 'Captures'), pick.el) : null, bar), actions: [
+  modal({ title: id ? 'Modifier' : 'Proposer ou signaler', wide: true, body: h('div.form', fType ? h('div.field', h('span.lab', 'C’est…'), fType) : null, field('Titre', fTitre), field('Détails', fTexte), field('Catégorie', fJeu), fTache ? field('Répond à une de mes tâches', fTache) : null, bugBox, pick ? h('div.field', h('span.lab', 'Captures'), pick.el) : null, bar), actions: [
     { label: 'Annuler', kind: 'ghost' },
     { label: id ? 'Enregistrer' : 'Envoyer', kind: 'primary', onClick: async () => {
       const titre = fTitre.value.trim(); if (!titre) throw new Error('Donne un titre.');

@@ -335,7 +335,7 @@ export function editTask(tid, preset = {}) {
   const t = tid ? S.taches[tid] : { titre: '', texte: '', jeu: preset.jeu || jeuxList()[0]?.id || '', pour: {}, attendu: {}, priorite: 'normale', ...preset };
   const fTitre = input({ value: t.titre, maxlength: 140, placeholder: 'Ex. : dessiner le portrait de Pascale en colère' });
   const fTexte = area({ value: t.texte || '', rows: 6, maxlength: 8000, placeholder: 'Ce qu’il faut faire, les détails, les dimensions…' });
-  const fJeu = jeuSelect(t.jeu, 'Aucun jeu');
+  const fJeu = jeuSelect(t.jeu, 'Aucune catégorie');
   const majOpts = () => [['', 'Aucune'], ...Object.entries(S.majs || {}).filter(([, m]) => !fJeu.value || m.jeu === fJeu.value).map(([id, m]) => [id, m.nom])];
   let fMaj = select(majOpts(), t.majId || '');
   const majField = field('Mise à jour', fMaj);
@@ -353,7 +353,7 @@ export function editTask(tid, preset = {}) {
   const bar = progressBar(); bar.hidden = true;
   const fDur = jauge(t.dureeCreation || 0, 'Temps passé à préparer cette tâche');
   const body = h('div.form', field('Titre', fTitre), field('Consignes', fTexte, 'Mise en forme : - liste, **gras**, [texte](https://lien).'),
-    h('div.form-2', field('Jeu', fJeu), majField),
+    h('div.form-2', field('Catégorie', fJeu), majField),
     h('div.field', h('span.lab', 'Confier à'), people.length ? fPour : h('p.muted.small', 'Personne dans l’équipe pour l’instant.')),
     h('div.field', h('span.lab', 'À rendre'), fAtt),
     h('div.form-2', field('Échéance', fDue), h('div.field', h('span.lab', 'Priorité'), fPrio)),
