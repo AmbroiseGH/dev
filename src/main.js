@@ -5,7 +5,7 @@ import { S, emit, onState, can, groupeTache, etatDe, comsNonLus } from './state.
 import { h, ic, $, $$, toast, clear, field, input, fill, modal } from './ui.js';
 import { icon, GOOGLE } from './icons.js';
 import { SEED_JEUX, SEED_MAJ } from './seed.js';
-import { calculerSemaines } from './activite.js';
+import { calculerSemaines, cumulTemps } from './activite.js';
 import { avatar, counter } from './pages/common.js';
 import * as accueil from './pages/accueil.js';
 import * as jeux from './pages/jeux.js';
@@ -224,6 +224,8 @@ function suiviActivite() {
   const go = () => { clearTimeout(timer); timer = setTimeout(async () => {
     if (!rendus || !chatAll || !coms) return;
     const A = calculerSemaines({ rendus, idees: S.idees, chat: chatAll, majs: S.majs, taches: S.taches, comsRendus: coms });
+    /* temps de travail de chacun depuis le début, par type (carte « Mon temps de travail » de Mon compte) */
+    const cumul = cumulTemps({ rendus, taches: S.taches }); if (Object.keys(cumul).length) A._cumul = cumul;
     S.activiteLocale = A; emit('activite');
     const j = stable(A);
     const stocke = stable(Object.fromEntries(Object.entries(S.activite || {}).filter(([k]) => k !== '_t')));

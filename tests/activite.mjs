@@ -1,5 +1,5 @@
 /* Teste l'avancée de la semaine (src/activite.js). */
-import { calculerSemaines, lundi, semainePrec, fmtDuree } from '../src/activite.js';
+import { calculerSemaines, cumulTemps, lundi, semainePrec, fmtDuree } from '../src/activite.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗ ' + m); } };
 const now = new Date(2026, 11, 17, 12).getTime(), J = 864e5; // jeudi 17 décembre 2026
 ok(lundi(now) === '2026-12-14' && lundi(new Date(2026, 11, 14, 0, 5).getTime()) === '2026-12-14' && lundi(new Date(2026, 11, 13, 23).getTime()) === '2026-12-07', 'semaines du lundi au dimanche');
@@ -31,4 +31,15 @@ const C = calculerSemaines({
 }, now);
 ok(C['2026-12-14'].e.coms === 3 && C['2026-12-14'].p.A.coms === 1 && C['2026-12-14'].p.M.coms === 2, 'commentaires des rendus (semaine en cours, avec ceux des idées)');
 ok(C['2026-12-07'].e.coms === 1 && C['2026-12-07'].p.A.coms === 1 && Object.keys(C).length === 2, 'commentaires des rendus (semaine précédente, trop anciens ignorés)');
+/* temps de chacun par type (profil) : dans la semaine (parType) et cumulé depuis le début, même au-delà des 8 semaines */
+const donnees = {
+  rendus: { t1: { a: { par: 'M', type: 'envoi', t: now - J, duree: 90 }, b: { par: 'M', type: 'envoi', t: now - 70 * J, duree: 60 }, c: { par: 'A', type: 'avis', pour: 'M', ok: true, t: now }, d: { par: 'M', type: 'envoi', t: now } } },
+  taches: { t1: { par: 'A', t: now - 2 * J, dureeCreation: 45 }, t2: { par: 'M', t: now - 100 * J, dureeCreation: 15 }, t3: { par: 'A', t: now } }
+};
+const P = calculerSemaines(donnees, now)['2026-12-14'];
+ok(P.p.M.parType?.rendus === 90 && !P.p.M.parType.prepa && P.p.A.parType?.prepa === 45 && !P.p.A.parType.rendus, 'temps de la semaine par type');
+ok(P.p.A.temps === 45 && P.p.M.temps === 90, 'le total de la semaine ne change pas');
+const K = cumulTemps(donnees);
+ok(K.M.rendus === 150 && K.M.prepa === 15 && K.A.prepa === 45 && !K.A.rendus && Object.keys(K).length === 2, 'temps cumulé depuis le début, par type');
+ok(Object.keys(cumulTemps({})).length === 0, 'aucun temps : rien');
 console.log(fail ? 'ÉCHEC' : 'OK'); process.exit(fail ? 1 : 0);
