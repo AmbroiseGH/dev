@@ -1,6 +1,7 @@
 /* Morceaux d'interface partagés par les pages. */
 import { S, nom, colorOf, initials, online, categorie, categoriesList } from '../state.js';
-import { h, ic, select, seg } from '../ui.js';
+import { h, ic, select, seg, toast } from '../ui.js';
+import { patch, TS, frError } from '../fb.js';
 
 export function avatar(uid, size = '') {
   return h('span.av' + (size ? '.' + size : ''), { style: { background: colorOf(uid) }, title: nom(uid), 'aria-hidden': 'true' },
@@ -44,3 +45,17 @@ export function barreFiltres(f, { archives = true, propre = null, droite = null 
 }
 /* Un élément est-il dans l'état choisi ? clos = terminé (tâche finie, idée réalisée ou écartée, mise à jour sortie). */
 export const selonEtat = (etat, x, clos) => (etat === 'archives' ? !!x.archive : !x.archive && (etat === 'finis' ? !!clos : !clos));
+
+/* Archiver / Désarchiver un élément clôturé (archive: true + archiveLe), au même endroit sur chaque fiche, pour les administrateurs.
+   Rien n'est supprimé ni recompté : l'élément ne se voit plus que dans le filtre « Archives ».
+   Sert aux tâches et aux mises à jour ; prévu aussi pour les idées et bugs, les MAJ et la R&D (même champ, même bouton). */
+export function boutonArchive(path, x, clos, { petit = false } = {}) {
+  if (!S.admin || (!x?.archive && !clos)) return null;
+  const arch = !!x.archive;
+  return h('button.btn.ghost.b-archive' + (petit ? '.sm' : ''), { type: 'button', title: arch ? 'Le remettre avec les éléments terminés' : 'Le ranger dans les archives (rien n’est supprimé)', onclick: async () => {
+    try {
+      await patch(path, arch ? { archive: null, archiveLe: null } : { archive: true, archiveLe: TS() });
+      toast(arch ? 'Désarchivé' : 'Archivé : à retrouver dans le filtre « Archives »', 'good');
+    } catch (e) { toast(frError(e), 'bad'); }
+  } }, ic('archive'), arch ? 'Désarchiver' : 'Archiver');
+}

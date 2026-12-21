@@ -5,7 +5,7 @@ import { nouvelleIdee } from './idees.js';
 import { fmtDuree } from '../activite.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
 import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
-import { head, back, card, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
+import { head, back, card, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat, boutonArchive } from './common.js';
 import { picker, uploadAll, fileList, fileTile, progressBar } from '../files.js';
 
 export const ATTENDUS = [['image', 'Image', 'image'], ['son', 'Son', 'music'], ['texte', 'Texte', 'text'], ['fichier', 'Fichier', 'file'], ['lien', 'Lien', 'link']];
@@ -113,7 +113,7 @@ function detail(view, tid) {
         t.priorite === 'haute' ? h('span.pill.bad', ic('fire'), 'Prioritaire') : null,
         d ? h('span.due' + (d.late && g !== 'fini' ? '.late' : ''), ic('calendar'), `À rendre ${d.label}`) : null,
         t.majId && S.majs?.[t.majId] ? h('a.tag.link', { href: '#/objectifs' }, ic('flag'), S.majs[t.majId].nom) : null)),
-        S.admin ? h('div.pactions', h('button.btn.ghost', { onclick: () => editTask(tid) }, ic('edit'), 'Modifier'),
+        S.admin ? h('div.pactions', boutonArchive('dev/taches/' + tid, t, g === 'fini'), h('button.btn.ghost', { onclick: () => editTask(tid) }, ic('edit'), 'Modifier'),
           h('button.btn.ghost', { onclick: async () => { await patch('dev/taches/' + tid, { fini: !t.fini }); toast(t.fini ? 'Tâche rouverte' : 'Tâche terminée', 'good'); } }, ic(t.fini ? 'refresh' : 'check'), t.fini ? 'Rouvrir' : 'Terminer'),
           h('button.icon-btn', { title: 'Supprimer', 'aria-label': 'Supprimer la tâche', onclick: () => removeTask(tid) }, ic('trash'))) : null),
       h('div.taskcols',

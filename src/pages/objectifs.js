@@ -2,7 +2,7 @@
 import { S, onState, jeuxList, groupeTache } from '../state.js';
 import { put, patch, del, newKey, TS } from '../fb.js';
 import { h, ic, md, modal, confirmBox, toast, field, input, area, empty, dueInfo, plural, fill } from '../ui.js';
-import { head, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
+import { head, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat, boutonArchive } from './common.js';
 import { editTask } from './taches.js';
 
 const ST = { prevu: ['Prévu', ''], en_cours: ['En cours', 'info'], fait: ['Fait', 'good'] };
@@ -45,7 +45,7 @@ function majCard(m) {
   return h('article.card.maj' + (m.sortie ? '.out' : ''),
     h('div.maj-h', h('div', h('h2', m.nom), h('div.tc-meta', jeuTag(m.jeu), m.sortie ? h('span.pill.good', ic('check'), 'Sortie') : d ? h('span.due' + (d.late ? '.late' : ''), ic('calendar'), `prévue ${d.label}`) : null,
       tasks.length ? h('a.tag.link', { href: '#/taches' }, ic('tasks'), plural(openTasks, 'tâche en cours', 'tâches en cours')) : null)),
-    S.admin ? h('div.pactions', h('button.icon-btn', { title: 'Modifier', 'aria-label': 'Modifier', onclick: () => editMaj(m.id) }, ic('edit'))) : null),
+    S.admin ? h('div.pactions', boutonArchive('dev/majs/' + m.id, m, !!m.sortie, { petit: true }), h('button.icon-btn', { title: 'Modifier', 'aria-label': 'Modifier', onclick: () => editMaj(m.id) }, ic('edit'))) : null),
     m.texte ? h('div.prose', { html: md(m.texte) }) : null,
     objs.length ? [h('div.progress.big', h('i', { style: { width: Math.round((100 * done) / objs.length) + '%' } })), h('p.muted.small', `${done} sur ${objs.length} objectif${objs.length > 1 ? 's' : ''} atteint${done > 1 ? 's' : ''}`)] : null,
     h('ul.objs', objs.map((o, i) => h('li.obj.' + (o.statut || 'prevu'),

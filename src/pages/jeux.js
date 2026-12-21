@@ -34,7 +34,7 @@ function list(view) {
 function detail(view, id) {
   const g = S.jeux?.[id];
   if (!g) { fill(view, back('#/jeux', 'Jeux'), empty('games', 'Jeu introuvable', 'Il a peut-être été supprimé.')); return; }
-  const majs = Object.entries(S.majs || {}).filter(([, m]) => m.jeu === id);
+  const majs = Object.entries(S.majs || {}).filter(([, m]) => m.jeu === id && !m.archive);
   const open = Object.entries(S.taches || {}).filter(([, t]) => t.jeu === id && groupeTache(t) !== 'fini');
   fill(view, 
     back('#/jeux', 'Jeux'),
