@@ -1,5 +1,18 @@
 [
   {
+    "n": 13,
+    "date": "2026-12-21",
+    "titre": "Mêmes filtres partout, archives et mon temps de travail",
+    "points": [
+      "Nouvelle catégorie « Appli admin » pour tout ce qui concerne l’appli Dev elle-même : on peut la choisir pour une tâche, une mise à jour, une idée ou un bug. Le mot « Jeu » devient « Catégorie » dans les formulaires et les filtres.",
+      "Dans « Mon compte », la carte « Mon temps de travail » montre tes heures de la semaine et ton total depuis le début, rendus et préparation de tâches à part. Rien que pour toi : aucune comparaison.",
+      "Tâches, Idées et bugs et Objectifs ont la même barre de filtres : la catégorie, puis « En cours », « Terminés » ou « Archives », puis le choix propre à la page. L’appli retient tes filtres pendant que tu l’utilises.",
+      "Les administrateurs peuvent archiver une tâche terminée ou une mise à jour sortie : elle ne se voit plus que dans « Archives ». Rien n’est supprimé et l’avancée de l’équipe ne change pas.",
+      "Une tâche terminée ou une mise à jour sortie ne se modifie plus : un petit cadenas l’indique. Pour la changer, un administrateur la rouvre. Les commentaires restent possibles."
+    ],
+    "lien": "#/taches"
+  },
+  {
     "n": 12,
     "date": "2026-12-21",
     "titre": "Commenter un rendu",
