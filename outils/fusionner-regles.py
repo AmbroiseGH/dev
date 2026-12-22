@@ -13,6 +13,8 @@ NOW = "newData.isNumber() && newData.val() <= now"
 # personnes qui voient les rendus d'une tâche : les administrateurs et celles à qui elle est confiée
 DANS_TACHE_SEUL = "root.child('dev/owner').val() === auth.uid || root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists()"
 DANS_TACHE = "auth != null && (" + DANS_TACHE_SEUL + ")"
+# Réactions (une par personne : reac/<uid> = clé) : même liste que REACTIONS dans src/pages/common.js, partout pareille
+REACTION = "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu|bravo|ok|hmm|vu)$/)"
 # Administrateurs : le propriétaire (dev/owner) et les membres de rôle « admin » qu'il a nommés.
 # Seul le propriétaire nomme ou retire un administrateur ; un administrateur nommé gère les autres membres.
 # (écrit « auth.uid === root… » pour ne pas être élargi par CO_ADMIN plus bas)
@@ -29,6 +31,9 @@ if 'ret' in R:
     R['ret'] = {'.read': ADMIN, **R['ret']}
 dev = {
   "owner": {".read": "auth != null"},
+  # Repères lus par l'appli pour savoir quelles règles sont en ligne (rien n'y est écrit) : lecture acceptée = la nouveauté est prête.
+  # Tant que les anciennes règles sont en place, la lecture est refusée et l'appli cache ce qui en dépend (S.regles, main.js).
+  "regles": {"reactions": {".read": MEMBER}},
   "config": {".read": MEMBER, ".write": ADMIN},
   "activite": {".read": MEMBER, ".write": ADMIN},
   "demandes": {
@@ -135,12 +140,29 @@ dev = {
       "$rid": {
         ".write": "auth != null && !newData.exists() && (root.child('dev/owner').val() === auth.uid || (root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && !root.child('dev/rendus/' + $tid + '/' + $rid).exists()))",
         "$cid": {
-          ".write": "auth != null && ((root.child('dev/owner').val() === auth.uid && !newData.exists()) || ((" + DANS_TACHE_SEUL + ") && ((!data.exists() && newData.child('par').val() === auth.uid && root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))))",
+          ".write": "auth != null && ((root.child('dev/owner').val() === auth.uid && !newData.exists()) || ((" + DANS_TACHE_SEUL + ") && ((!data.exists() && newData.child('par').val() === auth.uid && !newData.child('reac').exists() && root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi') || (!newData.exists() && data.child('par').val() === auth.uid))))",
           ".validate": "newData.hasChildren(['par', 'texte', 't'])",
           "par": {".validate": "newData.isString() && newData.val().length <= 128"},
           "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"},
           "t": {".validate": NOW},
+          "reac": {"$uid": {".write": "auth != null && auth.uid === $uid && (" + DANS_TACHE_SEUL + ")", ".validate": REACTION}},
           "$other": {".validate": False}
+        }
+      }
+    }
+  },
+  # Réactions sur les rendus (envoi), à part des rendus : mêmes personnes que les commentaires, chacun la sienne.
+  # Effacées avec leur rendu ou leur tâche, comme les commentaires.
+  "reacRendus": {
+    ".read": ADMIN,
+    "$tid": {
+      ".read": DANS_TACHE,
+      ".write": ADMIN + " && !newData.exists()",
+      "$rid": {
+        ".write": "auth != null && !newData.exists() && (root.child('dev/owner').val() === auth.uid || (root.child('dev/taches/' + $tid + '/pour/' + auth.uid).exists() && !root.child('dev/rendus/' + $tid + '/' + $rid).exists()))",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (" + DANS_TACHE_SEUL + ") && (!newData.exists() || root.child('dev/rendus/' + $tid + '/' + $rid + '/type').val() === 'envoi')",
+          ".validate": REACTION
         }
       }
     }
@@ -182,11 +204,12 @@ dev = {
       "rep": {".validate": "newData.isString() && newData.val().length <= 4000"},
       "tache": {".validate": "newData.isString() && newData.val().length <= 40 && root.child('dev/taches/' + newData.val()).exists()"},
       "coms": {"$cid": {
-        ".write": "auth != null && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid) || (!newData.exists() && data.child('par').val() === auth.uid))",
+        ".write": "auth != null && root.child('dev/membres/' + auth.uid + '/perm/idees').val() === true && ((!data.exists() && newData.child('par').val() === auth.uid && !newData.child('reac').exists()) || (!newData.exists() && data.child('par').val() === auth.uid))",
         ".validate": "newData.hasChildren(['par', 'texte', 't'])",
         "par": {".validate": "newData.isString() && newData.val().length <= 128"},
         "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"},
         "t": {".validate": NOW},
+        "reac": {"$uid": {".write": PERM('idees') + " && auth.uid === $uid", ".validate": REACTION}},
         "$other": {".validate": False}
       }},
       "pj": {"$fid": {
@@ -210,7 +233,7 @@ dev = {
       "texte": {".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"},
       "reac": {"$uid": {
         ".write": "auth != null && auth.uid === $uid && (root.child('dev/owner').val() === auth.uid || root.child('dev/membres/' + auth.uid + '/perm/chat').val() === true)",
-        ".validate": "newData.isString() && newData.val().matches(/^(up|down|coeur|rire|pleure|feu)$/)"
+        ".validate": REACTION
       }},
       "t": {".validate": NOW},
       "$other": {".validate": False}

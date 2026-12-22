@@ -5,7 +5,7 @@ import { nouvelleIdee } from './idees.js';
 import { fmtDuree } from '../activite.js';
 import { put, patch, del, val, newKey, watch, TS, frError } from '../fb.js';
 import { h, ic, $, md, linkify, modal, confirmBox, toast, field, input, area, select, chips, empty, pill, ago, dueInfo, plural, fill } from '../ui.js';
-import { head, back, card, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat, boutonArchive, verrouille, cadenas } from './common.js';
+import { head, back, card, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat, boutonArchive, verrouille, cadenas, reactions } from './common.js';
 import { picker, uploadAll, fileList, fileTile, progressBar } from '../files.js';
 
 export const ATTENDUS = [['image', 'Image', 'image'], ['son', 'Son', 'music'], ['texte', 'Texte', 'text'], ['fichier', 'Fichier', 'file'], ['lien', 'Lien', 'link']];
@@ -74,7 +74,7 @@ function taskCard(t) {
 /* ---------- une tâche ---------- */
 function detail(view, tid) {
   /* le formulaire de rendu est gardé d'un affichage à l'autre : texte, fichiers choisis et envoi en cours ne sont pas perdus */
-  let rendus = null, stopR = null, comp = null, compKey = '', coms = {}, comsCharges = false, stopC = null;
+  let rendus = null, stopR = null, comp = null, compKey = '', coms = {}, comsCharges = false, stopC = null, reacs = {}, stopE = null;
   /* commentaires sous les rendus : un bloc par rendu, gardé lui aussi (texte en cours d'écriture, liste dépliée ou non) */
   const blocs = new Map();
   const bloc = (rid) => { if (!blocs.has(rid)) blocs.set(rid, blocComs(tid, rid)); const b = blocs.get(rid); b.maj(coms[rid], comsCharges); return b; };
@@ -90,7 +90,9 @@ function detail(view, tid) {
       stopR = watch('dev/rendus/' + tid, (v) => { rendus = v || {}; draw(); });
       stopC = watch('dev/comsRendus/' + tid, (v) => { coms = v || {}; comsCharges = true; draw(); marquerLu(); });
     }
-    if (!may && stopR) { stopR(); stopR = null; stopC?.(); stopC = null; rendus = null; coms = {}; comsCharges = false; }
+    /* réactions sur les rendus : seulement une fois les nouvelles règles en ligne (sinon la lecture serait refusée) */
+    if (may && !stopE && S.regles.reactions) stopE = watch('dev/reacRendus/' + tid, (v) => { reacs = v || {}; draw(); });
+    if (!may && stopR) { stopR(); stopR = null; stopC?.(); stopC = null; stopE?.(); stopE = null; rendus = null; coms = {}; reacs = {}; comsCharges = false; }
   };
   const draw = () => {
     const t = S.taches?.[tid];
@@ -126,7 +128,7 @@ function detail(view, tid) {
           card('Consignes', t.texte ? h('div.prose', { html: md(t.texte) }) : h('p.muted', 'Pas de consigne écrite.'),
             att.length ? h('div.attendu', h('span.lab', 'À rendre :'), att.map((a) => { const x = ATTENDUS.find((y) => y[0] === a); return h('span.chip.static', ic(x?.[2] || 'file'), x?.[1] || a); })) : null,
             t.pj ? [h('h3.sub-t', 'Fichiers de référence'), fileList(t.pj)] : null),
-          rendus !== null ? card('Rendus et retours', thread(rendus, tid, bloc, verrou)) : null,
+          rendus !== null ? card('Rendus et retours', thread(rendus, tid, bloc, verrou, reacs)) : null,
           compEl,
           !mine && !S.admin ? h('p.muted.small', 'Les rendus de cette tâche sont visibles par l’administrateur et les personnes à qui elle est confiée.') : null),
         h('aside.taskside', card('Confiée à', pour.length ? h('div.rows', pour.map((u) => {
@@ -140,13 +142,13 @@ function detail(view, tid) {
     if (sel && actif.isConnected && document.activeElement !== actif) { actif.focus({ preventScroll: true }); actif.setSelectionRange(...sel); }
     for (const rid of blocs.keys()) if (!rendus?.[rid]) blocs.delete(rid);
   };
-  const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('majs')) { startRendus(); draw(); } });
+  const stop = onState((w) => { if (w.has('taches') || w.has('membres') || w.has('majs') || w.has('regles')) { startRendus(); draw(); } });
   document.addEventListener('visibilitychange', onVis);
   startRendus(); draw();
-  return () => { stop(); stopR?.(); stopC?.(); document.removeEventListener('visibilitychange', onVis); };
+  return () => { stop(); stopR?.(); stopC?.(); stopE?.(); document.removeEventListener('visibilitychange', onVis); };
 }
 
-function thread(rendus, tid, bloc, verrou = false) {
+function thread(rendus, tid, bloc, verrou = false, reacs = {}) {
   const R = Object.entries(rendus || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.t || 0) - (b.t || 0));
   if (!R.length) return h('p.muted', 'Rien de rendu pour l’instant.');
   return h('div.thread', R.map((r) => r.type === 'avis'
@@ -158,6 +160,7 @@ function thread(rendus, tid, bloc, verrou = false) {
       r.idee ? ideeRendu(r) : r.texte ? h('div.msg-b', { html: linkify(r.texte) }) : null,
       r.lien ? h('a.msg-link', { href: r.lien, target: '_blank', rel: 'noopener noreferrer' }, ic('link'), r.lien) : null,
       fileList(r.pj),
+      reactions(`dev/reacRendus/${tid}/${r.id}`, reacs[r.id], { quoi: 'ce rendu' }),
       bloc(r.id))));
 }
 
@@ -196,7 +199,8 @@ function blocComs(tid, rid) {
       c.par === S.uid || S.admin ? h('button.icon-btn.sm', { type: 'button', title: 'Supprimer', 'aria-label': 'Supprimer ce commentaire', onclick: async () => {
         if (await confirmBox('Supprimer ce commentaire ?', { ok: 'Supprimer', danger: true })) del(`dev/comsRendus/${tid}/${rid}/${c.cid}`).catch((e) => toast(frError(e), 'bad'));
       } }, ic('trash')) : null),
-      h('div.com-t', { html: linkify(c.texte || '') })))));
+      h('div.com-t', { html: linkify(c.texte || '') }),
+      reactions(`dev/comsRendus/${tid}/${rid}/${c.cid}/reac`, c.reac, { quoi: 'ce commentaire' })))));
   };
   el.maj = (v, charge) => {
     L = Object.entries(v || {}).map(([cid, c]) => ({ cid, ...c })).sort((a, b) => (a.t || 0) - (b.t || 0));
@@ -326,6 +330,7 @@ async function removeRendu(tid, r) {
   try {
     await del(`dev/rendus/${tid}/${r.id}`);
     await del(`dev/comsRendus/${tid}/${r.id}`).catch(() => {});
+    if (S.regles.reactions) await del(`dev/reacRendus/${tid}/${r.id}`).catch(() => {});
     for (const fid of Object.keys(r.pj || {})) await del('dev/pj/' + fid).catch(() => {});
     toast('Rendu supprimé');
   } catch (e) { toast(frError(e), 'bad'); }
@@ -339,6 +344,7 @@ async function removeTask(tid) {
     const files = [...Object.keys(t.pj || {}), ...Object.values(R).flatMap((r) => Object.keys(r.pj || {}))];
     for (const f of files) await del('dev/pj/' + f).catch(() => {});
     await del('dev/comsRendus/' + tid).catch(() => {});
+    if (S.regles.reactions) await del('dev/reacRendus/' + tid).catch(() => {});
     await del('dev/rendus/' + tid); await del('dev/taches/' + tid);
     location.hash = '#/taches'; toast('Tâche supprimée');
   } catch (e) { toast(frError(e), 'bad'); }

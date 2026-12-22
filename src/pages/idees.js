@@ -3,7 +3,7 @@
 import { S, onState, can, nom, prenom, jeuxList, etatDe, groupeTache } from '../state.js';
 import { put, patch, del, newKey, TS, frError } from '../fb.js';
 import { h, ic, linkify, modal, confirmBox, toast, field, input, area, select, chips, empty, pill, ago, fill } from '../ui.js';
-import { head, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat } from './common.js';
+import { head, avatar, who, jeuTag, jeuSelect, filtres, barreFiltres, selonEtat, reactions } from './common.js';
 import { picker, uploadAll, fileList, progressBar } from '../files.js';
 import { nouveauVote } from './votes.js';
 
@@ -78,12 +78,9 @@ function open(id) {
     Object.keys(i.flous || {}).length ? h('p.idea-flou', ic('question'), `Pas tout compris : ${Object.keys(i.flous).map(prenom).join(', ')}.${i.par === S.uid && i.statut === 'nouveau' ? ' Tu peux préciser ton texte avec « Modifier ».' : ''}`) : null,
     i.rep && !S.admin ? h('div.msg.avis.ok', h('div.msg-h', h('b', 'Réponse de l’administrateur')), h('div.msg-b', { html: linkify(i.rep) })) : null
   ];
-  const coms = h('section.coms');
+  const coms = commentaires(id);
   parts.push(coms);
-  const drawComs = () => fill(coms, commentaires(id));
-  drawComs();
-  let lastN = -1;
-  const stopC = onState((w) => { if (!w.has('idees')) return; const n = Object.keys(S.idees?.[id]?.coms || {}).length; if (n !== lastN) { lastN = n; const f = coms.querySelector('textarea'); const v = f?.value; drawComs(); const g = coms.querySelector('textarea'); if (g && v) g.value = v; } });
+  const stopC = onState((w) => { if (w.has('idees') || w.has('regles') || w.has('membres')) coms.maj(); });
   let fSt, fRep;
   if (S.admin) {
     fSt = select(Object.entries(ST[i.type]).map(([k, [l]]) => [k, l]), i.statut);
@@ -103,10 +100,9 @@ function open(id) {
   modal({ title: i.titre, wide: true, body: h('div.idea-open', parts), actions, onClose: () => { stopC(); if (location.hash !== '#/idees') history.replaceState(null, '', '#/idees'); } });
 }
 
-/* Commentaires sous une idée : chacun réagit en quelques mots (supprimer : l'auteur du commentaire ou l'administrateur). */
+/* Commentaires sous une idée : chacun écrit quelques mots ou réagit d'un emoji (supprimer : l'auteur du commentaire ou l'administrateur).
+   el.maj() redessine la liste seulement : ce qu'on est en train d'écrire reste en place. */
 function commentaires(id) {
-  const i = S.idees?.[id] || {};
-  const L = Object.entries(i.coms || {}).map(([cid, c]) => ({ cid, ...c })).sort((a, b) => (a.t || 0) - (b.t || 0));
   const f = area({ rows: 2, maxlength: 2000, placeholder: 'Ton commentaire…', 'aria-label': 'Ton commentaire' });
   const send = h('button.btn.primary.sm', { type: 'button', onclick: async () => {
     const texte = f.value.trim(); if (!texte) return;
@@ -115,11 +111,18 @@ function commentaires(id) {
     catch (e) { f.value = texte; toast(frError(e), 'bad'); } finally { send.disabled = false; }
   } }, ic('send'), 'Commenter');
   f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send.click(); });
-  return [h('h3.sub-t', ic('chat'), L.length ? `Commentaires (${L.length})` : 'Commentaires'),
-    L.length ? h('div.com-list', L.map((c) => h('div.com', avatar(c.par, 'xs'), h('div.com-b', h('div.com-h', h('b', prenom(c.par)), h('small', ago(c.t)),
+  const titre = h('span'), liste = h('div');
+  const el = h('section.coms', h('h3.sub-t', ic('chat'), titre), liste, can('idees') ? h('div.com-new', f, send) : null);
+  el.maj = () => {
+    const L = Object.entries(S.idees?.[id]?.coms || {}).map(([cid, c]) => ({ cid, ...c })).sort((a, b) => (a.t || 0) - (b.t || 0));
+    titre.textContent = L.length ? `Commentaires (${L.length})` : 'Commentaires';
+    fill(liste, L.length ? h('div.com-list', L.map((c) => h('div.com', avatar(c.par, 'xs'), h('div.com-b', h('div.com-h', h('b', prenom(c.par)), h('small', ago(c.t)),
       c.par === S.uid || S.admin ? h('button.icon-btn.sm', { type: 'button', title: 'Supprimer', 'aria-label': 'Supprimer ce commentaire', onclick: async () => { if (await confirmBox('Supprimer ce commentaire ?', { ok: 'Supprimer', danger: true })) del(`dev/idees/${id}/coms/${c.cid}`).catch((e) => toast(frError(e), 'bad')); } }, ic('trash')) : null),
-      h('div.com-t', { html: linkify(c.texte) }))))) : h('p.muted.small', 'Pas encore de commentaire. Réagis, pose une question, propose une variante…'),
-    can('idees') ? h('div.com-new', f, send) : null];
+      h('div.com-t', { html: linkify(c.texte) }),
+      reactions(`dev/idees/${id}/coms/${c.cid}/reac`, c.reac, { quoi: 'ce commentaire' }))))) : h('p.muted.small', 'Pas encore de commentaire. Réagis, pose une question, propose une variante…'));
+  };
+  el.maj();
+  return el;
 }
 
 /* Tâches auxquelles je peux répondre par une fiche idée : confiées à moi, pas clôturées (terminées, archivées) ni validées. */

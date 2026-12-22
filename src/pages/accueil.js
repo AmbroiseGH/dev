@@ -45,7 +45,9 @@ function avancee(redraw) {
 export function render(view) {
   const stops = [];
   let players = null, fbStats = null, retOpen = [];
+  let quittee = false; // page quittée : une lecture encore en cours ne doit pas redessiner l'accueil par-dessus la page suivante
   const draw = () => {
+    if (quittee) return;
     const me = S.me || {};
     const games = jeuxList();
     const T = Object.entries(S.taches || {}).map(([id, t]) => ({ id, ...t }));
@@ -135,5 +137,5 @@ export function render(view) {
   stops.push(onState(draw));
   const tick = setInterval(draw, 60000);
   draw();
-  return () => { stops.forEach((f) => f()); clearInterval(tick); };
+  return () => { quittee = true; stops.forEach((f) => f()); clearInterval(tick); };
 }

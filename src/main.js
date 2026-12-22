@@ -189,7 +189,7 @@ function enterApp() {
   keep('dev/lu/' + S.uid, 'lu');
   keep('dev/activite', 'activite');
   keep('dev/votes', 'votes');
-  appStops.push(presence(S.uid), suiviComs());
+  appStops.push(presence(S.uid), suiviComs(), suiviRegles());
   suivi();
   syncCond();
   buildShell();
@@ -242,7 +242,24 @@ function suiviActivite() {
   const heure = setInterval(go, 3600e3); // la semaine change le lundi
   return () => { clearTimeout(timer); clearInterval(heure); stops.forEach((f) => f()); };
 }
-/* Écoutes qui dépendent des permissions (elles peuvent changer pendant que l'appli est ouverte). */
+/* Quelles règles sont en ligne ? dev/regles/<nouveauté> n'est lisible qu'avec les règles qui la permettent : lecture refusée = les anciennes sont
+   encore là, l'appli cache ce qui en dépend (S.regles). On réessaie chaque minute et au retour sur l'appli : dès que les règles sont collées, tout apparaît. */
+const NOUVEAUTES_REGLES = ['reactions'];
+function suiviRegles() {
+  let fini = false, enCours = false;
+  const essai = async () => {
+    if (fini || enCours || document.visibilityState !== 'visible') return;
+    enCours = true;
+    for (const k of NOUVEAUTES_REGLES) if (!S.regles[k]) { try { await val('dev/regles/' + k); if (!fini) { S.regles[k] = true; emit('regles'); } } catch { /* refusé, ou hors ligne */ } }
+    enCours = false;
+    if (NOUVEAUTES_REGLES.every((k) => S.regles[k])) stop();
+  };
+  const minute = setInterval(essai, 60e3);
+  document.addEventListener('visibilitychange', essai);
+  const stop = () => { fini = true; clearInterval(minute); document.removeEventListener('visibilitychange', essai); };
+  essai();
+  return () => { stop(); S.regles = {}; };
+}
 /* Commentaires des rendus sur les tâches qui me sont confiées (et donc sur mes rendus) : pour le badge de l'onglet Tâches. */
 function suiviComs() {
   const W = new Map();
@@ -255,6 +272,7 @@ function suiviComs() {
   sync();
   return () => { off(); W.forEach((stop) => stop()); W.clear(); S.comsRendus = {}; };
 }
+/* Écoutes qui dépendent des permissions (elles peuvent changer pendant que l'appli est ouverte). */
 function syncCond() {
   const want = { demandes: S.admin, chat: can('chat'), idees: can('idees') };
   for (const [k, on] of Object.entries(want)) {
